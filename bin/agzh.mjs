@@ -74,7 +74,7 @@ async function main() {
     await runOneShotCommand(async (muxes) => {
       for (const m of muxes) await m.unmountAll();
     });
-    console.log('✔ 已移除自启服务并恢复英文原版界面。');
+    console.log('✔ 已移除自启服务并恢复 English 界面。');
     return;
   }
 
@@ -86,7 +86,7 @@ async function main() {
         const p = loadSingleLocalePack(loc.id);
         console.log(`  - ${loc.id.padEnd(6)} ${loc.label} (${p.count} 条)`);
       }
-      console.log('  - en     English 原版界面');
+      console.log('  - en     English');
       return;
     }
     const prefs = writePreferences({ locale: argv[1] });

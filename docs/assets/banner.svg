@@ -53,7 +53,7 @@
   <!-- Left Typography -->
   <g transform="translate(72, 74)">
     <rect x="0" y="0" width="218" height="28" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45"/>
-    <text x="109" y="18.5" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600">NON-INVASIVE · ZERO-PATCH</text>
+    <text x="109" y="18.5" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600">NON-INVASIVE · RUNTIME I18N</text>
 
     <text x="0" y="84" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="50" font-weight="800" letter-spacing="-1">Antigravity-</text>
     <text x="292" y="84" fill="url(#accent)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="50" font-weight="800" letter-spacing="-1">ZH</text>

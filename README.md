@@ -34,7 +34,7 @@
 
 | 对比维度 | 传统改包方案 (`app.asar` 替换) | **Antigravity-ZH（本项目）** |
 | :--- | :--- | :--- |
-| **安装包完整性** | 需解包篡改核心文件，破坏官方签名 | **100% 零文件改动**，保留官方原始签名与公证 |
+| **安装包完整性** | 需解包改写核心文件，破坏官方签名 | **100% 零文件改动**，保留官方原始签名与公证 |
 | **客户端在线更新** | 官方一更新即失效，甚至需屏蔽自动更新 | **无需屏蔽更新**，日常版本迭代自动无缝续接 |
 | **语言切换体验** | 仅单一语言，还原英文需重装或覆盖备份 | **简体 / 繁體 / English 纯内存秒切（`<2ms`）**，免重启 |
 | **开发者英文术语** | 全局死板替换，专业词汇阅读别扭 | **独立开关一键保留 `Agent` / `MCP` / `Worktree` 等原词** |
@@ -103,16 +103,16 @@ cd Antigravity-ZH
 
 > 安装脚本会自动注册轻量后台守护服务（`LaunchAgent`），并在 `~/Applications/` 生成 **`Antigravity 中文版.app`** 快捷启动器。若当前打开的 Antigravity 首次未开启本地调试端口，退出客户端重开一次即可自动生效。
 
-#### Windows（双击一键安装或 PowerShell）
+#### Windows（双击一键安装或命令行）
 
-直接**双击仓库根目录下的 `install.cmd`** 即可自动完成安装（卸载直接双击 `uninstall.cmd`）；或者在 PowerShell 中运行：
+直接**双击仓库根目录下的 `install.cmd`** 即可自动完成安装（自动配置桌面/开始菜单快捷方式与无黑框开机自启，无需管理员权限）：
 
-```powershell
-# 默认安装并启用简体中文（自动配置桌面/开始菜单快捷方式与无黑框开机自启，无需管理员权限）
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+```bat
+:: 默认安装简体中文 (zh-CN)
+.\install.cmd
 
-# 默认启用繁體中文并开启开发者英文术语保留
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Lang zh-TW -DevTerms
+:: 默认安装繁體中文并开启开发者英文术语保留
+.\install.cmd -Lang zh-TW -DevTerms
 ```
 
 ---
@@ -139,16 +139,16 @@ node ./bin/agzh.mjs doctor        # 校验简繁词库键名对齐与完整性
 
 ### 一键干净卸载
 
-卸载会自动停止后台服务、清理启动器，并将正在运行的客户端窗口即时恢复为英文原版界面：
+卸载会自动停止后台服务、清理启动器，并将正在运行的客户端窗口即时恢复为 `English` 界面：
 
 ```bash
 # macOS
 ./uninstall.sh
 ```
 
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```bat
+:: Windows（直接双击 uninstall.cmd 或在命令行执行）
+.\uninstall.cmd
 ```
 
 ---
@@ -190,7 +190,8 @@ Antigravity-ZH/
 ├── test/
 │   └── engine.test.mjs          # 自动化单元测试套件 (node --test)
 ├── install.sh / uninstall.sh    # macOS 一键安装与卸载脚本
-└── install.ps1 / uninstall.ps1  # Windows PowerShell 一键安装与卸载脚本
+├── install.cmd / uninstall.cmd  # Windows 双击一键安装与卸载入口
+└── install.ps1 / uninstall.ps1  # Windows PowerShell 安装与卸载脚本
 ```
 
 ---

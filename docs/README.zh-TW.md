@@ -49,10 +49,12 @@ cd Antigravity-ZH
 ./install.sh zh-TW --dev-terms
 ```
 
-### Windows (PowerShell)
+### Windows
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Lang zh-TW -DevTerms
+直接雙擊 `install.cmd` 安裝，或在命令提示字元中執行：
+
+```bat
+.\install.cmd -Lang zh-TW -DevTerms
 ```
 
 ### 解除安裝
@@ -62,9 +64,9 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Lang zh-TW -DevTerms
 ./uninstall.sh
 ```
 
-```powershell
-# Windows
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```bat
+:: Windows
+.\uninstall.cmd
 ```
 
 ## 授權條款

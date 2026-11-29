@@ -20,8 +20,8 @@
 
 ## Key Highlights
 
-- **100% Non-Invasive (Zero-Patch)**: Never unpacks or modifies `app.asar` or application binaries. Preserves official Apple code signatures, OS permissions, and seamless client auto-updates across `v2.x` releases (verified on **`v2.36.0`**).
-- **Sub-2ms In-Memory Switching**: Switch instantaneously between **Simplified Chinese (`zh-CN`)**, **Traditional Chinese (`zh-TW`)**, and **Original English** with zero window reloads.
+- **100% Non-Invasive (Runtime I18N)**: Never unpacks or modifies `app.asar` or application binaries. Preserves official Apple code signatures, OS permissions, and seamless client auto-updates across `v2.x` releases (verified on **`v2.36.0`**).
+- **Sub-2ms In-Memory Switching**: Switch instantaneously between **Simplified Chinese (`zh-CN`)**, **Traditional Chinese (`zh-TW`)**, and **English (`EN`)** with zero window reloads.
 - **Developer Terminology Mode**: Optional one-click toggle to preserve core technical terms (`Agent`, `Subagent`, `Skill`, `MCP`, `Worktree`, `Artifact`, `Hook`) in English while localizing surrounding UI chrome.
 - **Comprehensive Coverage**: 2,650+ curated static entries per locale + 80+ dynamic regex templates covering Settings, Sidebars, Chat, Permissions, Git/Worktrees, Automations, all 16 built-in Skills, and 109 Marketplace plugin descriptions.
 - **Strict Code & Dev-Server Isolation**: Automatically skips `.monaco-editor`, `.xterm`, code blocks, Markdown bodies, user conversation titles, and local `localhost` preview servers.
@@ -42,11 +42,13 @@ cd Antigravity-ZH
 ./uninstall.sh          # Clean uninstall & restore English
 ```
 
-### Windows (PowerShell)
+### Windows
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+Double-click `install.cmd` (or `uninstall.cmd` to remove), or run from terminal:
+
+```bat
+.\install.cmd
+.\uninstall.cmd
 ```
 
 ## Shortcuts

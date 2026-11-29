@@ -1,0 +1,59 @@
+{
+  "_comment": "Developer terminology preservation rules applied dynamically when preserveDevTerms = true",
+  "keepExact": [
+    "Agent",
+    "Agents",
+    "Subagent",
+    "Subagents",
+    "Skill",
+    "Skills",
+    "Rule",
+    "Rules",
+    "Hook",
+    "Hooks",
+    "MCP",
+    "MCP Servers",
+    "MCP Tools",
+    "Artifact",
+    "Artifacts",
+    "Worktree",
+    "Swarm",
+    "Prompt",
+    "Token",
+    "Tokens",
+    "Sandbox",
+    "Sidecar",
+    "Orchestrator",
+    "Workspace",
+    "Workspaces",
+    "Commit",
+    "Branch",
+    "Diff",
+    "Fork",
+    "Minimal",
+    "Low",
+    "Medium",
+    "High",
+    "Extra High",
+    "Max"
+  ],
+  "replacements": {
+    "zh-CN": [
+      { "from": "子智能体", "to": "Subagent" },
+      { "from": "智能体", "to": "Agent" },
+      { "from": "工作树", "to": "Worktree" },
+      { "from": "钩子", "to": "Hook" },
+      { "from": "提示词", "to": "Prompt" },
+      { "from": "伴随服务", "to": "Sidecar" }
+    ],
+    "zh-TW": [
+      { "from": "子代理", "to": "Subagent" },
+      { "from": "AI 代理", "to": "Agent" },
+      { "from": "代理程式", "to": "Agent" },
+      { "from": "工作樹", "to": "Worktree" },
+      { "from": "掛鉤", "to": "Hook" },
+      { "from": "提示詞", "to": "Prompt" },
+      { "from": "伴隨服務", "to": "Sidecar" }
+    ]
+  }
+}

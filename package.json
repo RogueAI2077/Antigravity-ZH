@@ -1,0 +1,43 @@
+{
+  "name": "antigravity-zh",
+  "version": "1.0.0",
+  "author": "RogueAI2077",
+  "description": "Non-invasive Simplified & Traditional Chinese (zh-CN / zh-TW) UI localization suite for Google Antigravity 2.x on macOS and Windows.",
+  "homepage": "https://github.com/RogueAI2077/Antigravity-ZH#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RogueAI2077/Antigravity-ZH.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RogueAI2077/Antigravity-ZH/issues"
+  },
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "agzh": "./bin/agzh.mjs"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test test/engine.test.mjs",
+    "doctor": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs doctor",
+    "status": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs status",
+    "scan": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs scan",
+    "install-pack": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs install",
+    "uninstall-pack": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs uninstall"
+  },
+  "keywords": [
+    "antigravity",
+    "google-antigravity",
+    "i18n",
+    "localization",
+    "language-pack",
+    "zh-cn",
+    "zh-tw",
+    "simplified-chinese",
+    "traditional-chinese",
+    "macos",
+    "windows"
+  ]
+}

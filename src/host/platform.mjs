@@ -265,7 +265,13 @@ export function buildDesktopLaunchers({ homeDir = os.homedir() } = {}) {
     fs.mkdirSync(userApps, { recursive: true });
 
     for (const item of installs) {
-      const appDir = path.join(userApps, `${item.name} 中文版.app`);
+      // Remove legacy v1.0 Chinese-only launcher name if upgrading
+      const legacyApp = path.join(userApps, `${item.name} 中文版.app`);
+      try {
+        if (fs.existsSync(legacyApp)) fs.rmSync(legacyApp, { recursive: true, force: true });
+      } catch {}
+
+      const appDir = path.join(userApps, `${item.name} (Localized).app`);
       const macOsDir = path.join(appDir, 'Contents', 'MacOS');
       const resDir = path.join(appDir, 'Contents', 'Resources');
       fs.mkdirSync(macOsDir, { recursive: true });
@@ -290,8 +296,8 @@ export function buildDesktopLaunchers({ homeDir = os.homedir() } = {}) {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
         '<plist version="1.0"><dict>',
-        `  <key>CFBundleName</key><string>${item.name} 中文版</string>`,
-        `  <key>CFBundleDisplayName</key><string>${item.name} 中文版</string>`,
+        `  <key>CFBundleName</key><string>${item.name} (Localized)</string>`,
+        `  <key>CFBundleDisplayName</key><string>${item.name} (Localized)</string>`,
         `  <key>CFBundleIdentifier</key><string>${LAUNCHD_ID}.launcher.${item.key}</string>`,
         '  <key>CFBundlePackageType</key><string>APPL</string>',
         '  <key>CFBundleExecutable</key><string>run-agzh</string>',
@@ -309,12 +315,17 @@ export function buildDesktopLaunchers({ homeDir = os.homedir() } = {}) {
     );
 
     for (const item of installs) {
-      const zhLnk = path.win32.join(desktopDir, `${item.name} (中文).lnk`);
+      const legacyLnk = path.win32.join(desktopDir, `${item.name} (中文).lnk`);
+      try {
+        if (fs.existsSync(legacyLnk)) fs.unlinkSync(legacyLnk);
+      } catch {}
+
+      const locLnk = path.win32.join(desktopDir, `${item.name} (Localized).lnk`);
       const esc = (s) => String(s).replace(/'/g, "''");
       const ps = `
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         $sh = New-Object -ComObject WScript.Shell
-        $sc = $sh.CreateShortcut('${esc(zhLnk)}')
+        $sc = $sh.CreateShortcut('${esc(locLnk)}')
         $sc.TargetPath = '${esc(item.appPath)}'
         $sc.WorkingDirectory = Split-Path -Parent '${esc(item.appPath)}'
         $sc.Arguments = '--remote-debugging-port=0'
@@ -338,7 +349,7 @@ export function buildDesktopLaunchers({ homeDir = os.homedir() } = {}) {
       `;
       try {
         runPowerShellEncoded(ps, 8000);
-        if (fs.existsSync(zhLnk)) created.push(zhLnk);
+        if (fs.existsSync(locLnk)) created.push(locLnk);
       } catch {}
     }
   }
@@ -348,10 +359,12 @@ export function buildDesktopLaunchers({ homeDir = os.homedir() } = {}) {
 export function clearDesktopLaunchers({ homeDir = os.homedir() } = {}) {
   if (process.platform === 'darwin') {
     for (const ed of EDITIONS) {
-      const p = path.join(homeDir, 'Applications', `${ed.name} 中文版.app`);
-      try {
-        if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
-      } catch {}
+      for (const suffix of [' (Localized).app', ' 中文版.app']) {
+        const p = path.join(homeDir, 'Applications', `${ed.name}${suffix}`);
+        try {
+          if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
+        } catch {}
+      }
     }
   } else if (process.platform === 'win32') {
     const desktopDir = resolveWindowsSpecialFolder('Desktop', path.win32.join(homeDir, 'Desktop'));
@@ -362,10 +375,12 @@ export function clearDesktopLaunchers({ homeDir = os.homedir() } = {}) {
 
     for (const ed of EDITIONS) {
       for (const base of [desktopDir, path.win32.join(homeDir, 'Desktop')]) {
-        const p = path.win32.join(base, `${ed.name} (中文).lnk`);
-        try {
-          if (fs.existsSync(p)) fs.unlinkSync(p);
-        } catch {}
+        for (const suffix of [' (Localized).lnk', ' (中文).lnk']) {
+          const p = path.win32.join(base, `${ed.name}${suffix}`);
+          try {
+            if (fs.existsSync(p)) fs.unlinkSync(p);
+          } catch {}
+        }
       }
     }
 

@@ -1,5 +1,5 @@
 {
-  "_comment": "Developer terminology preservation rules applied dynamically when preserveDevTerms = true",
+  "_comment": "Developer terminology preservation rules applied dynamically across all 21 locales when preserveDevTerms = true",
   "keepExact": [
     "Agent",
     "Agents",
@@ -54,6 +54,145 @@
       { "from": "掛鉤", "to": "Hook" },
       { "from": "提示詞", "to": "Prompt" },
       { "from": "伴隨服務", "to": "Sidecar" }
+    ],
+    "ja": [
+      { "from": "サブエージェント", "to": "Subagent" },
+      { "from": "エージェント", "to": "Agent" },
+      { "from": "ワークツリー", "to": "Worktree" },
+      { "from": "フック", "to": "Hook" },
+      { "from": "プロンプト", "to": "Prompt" },
+      { "from": "サイドカー", "to": "Sidecar" }
+    ],
+    "ko": [
+      { "from": "서브에이전트", "to": "Subagent" },
+      { "from": "에이전트", "to": "Agent" },
+      { "from": "워크트리", "to": "Worktree" },
+      { "from": "훅 (Hook)", "to": "Hook" },
+      { "from": "프롬프트", "to": "Prompt" },
+      { "from": "사이드카 (Sidecar)", "to": "Sidecar" },
+      { "from": "사이드카", "to": "Sidecar" }
+    ],
+    "es": [
+      { "from": "Subagentes", "to": "Subagents" },
+      { "from": "subagentes", "to": "Subagents" },
+      { "from": "Subagente", "to": "Subagent" },
+      { "from": "subagente", "to": "Subagent" },
+      { "from": "Árbol de trabajo", "to": "Worktree" },
+      { "from": "árbol de trabajo", "to": "Worktree" },
+      { "from": "Gancho (Hook)", "to": "Hook" },
+      { "from": "Servicio auxiliar (Sidecar)", "to": "Sidecar" }
+    ],
+    "pt-BR": [
+      { "from": "Subagentes", "to": "Subagents" },
+      { "from": "subagentes", "to": "Subagents" },
+      { "from": "Subagente", "to": "Subagent" },
+      { "from": "subagente", "to": "Subagent" },
+      { "from": "Árvore de trabalho", "to": "Worktree" },
+      { "from": "árvore de trabalho", "to": "Worktree" }
+    ],
+    "fr": [
+      { "from": "Sous-agents", "to": "Subagents" },
+      { "from": "sous-agents", "to": "Subagents" },
+      { "from": "Sous-agent", "to": "Subagent" },
+      { "from": "sous-agent", "to": "Subagent" },
+      { "from": "Arbre de travail", "to": "Worktree" },
+      { "from": "arbre de travail", "to": "Worktree" }
+    ],
+    "de": [
+      { "from": "Unteragenten", "to": "Subagents" },
+      { "from": "Unteragent", "to": "Subagent" },
+      { "from": "Arbeitsbaum", "to": "Worktree" }
+    ],
+    "ru": [
+      { "from": "субагентов", "to": "Subagents" },
+      { "from": "Субагенты", "to": "Subagents" },
+      { "from": "субагенты", "to": "Subagents" },
+      { "from": "Субагент", "to": "Subagent" },
+      { "from": "субагент", "to": "Subagent" },
+      { "from": "Рабочее дерево", "to": "Worktree" },
+      { "from": "рабочем дереве", "to": "Worktree" },
+      { "from": "рабочее дерево", "to": "Worktree" },
+      { "from": "Sidecar-служба", "to": "Sidecar" }
+    ],
+    "it": [
+      { "from": "Sottoagenti", "to": "Subagents" },
+      { "from": "sottoagenti", "to": "Subagents" },
+      { "from": "Sottoagente", "to": "Subagent" },
+      { "from": "sottoagente", "to": "Subagent" }
+    ],
+    "pl": [
+      { "from": "podagentów", "to": "Subagents" },
+      { "from": "Podagenci", "to": "Subagents" },
+      { "from": "Podagent", "to": "Subagent" },
+      { "from": "Drzewo robocze", "to": "Worktree" },
+      { "from": "drzewie roboczym", "to": "Worktree" },
+      { "from": "Hak (Hook)", "to": "Hook" }
+    ],
+    "nl": [
+      { "from": "Werkboom", "to": "Worktree" },
+      { "from": "werkboom", "to": "Worktree" }
+    ],
+    "uk": [
+      { "from": "субагентів", "to": "Subagents" },
+      { "from": "Субагенти", "to": "Subagents" },
+      { "from": "Субагент", "to": "Subagent" },
+      { "from": "Робоче дерево", "to": "Worktree" },
+      { "from": "робочому дереві", "to": "Worktree" },
+      { "from": "Хук (Hook)", "to": "Hook" },
+      { "from": "Допоміжний сервіс (Sidecar)", "to": "Sidecar" }
+    ],
+    "tr": [
+      { "from": "Alt Ajanları", "to": "Subagents" },
+      { "from": "Alt Ajanlar", "to": "Subagents" },
+      { "from": "Alt Ajan", "to": "Subagent" },
+      { "from": "Çalışma Ağacında", "to": "Worktree" },
+      { "from": "Çalışma Ağacı", "to": "Worktree" },
+      { "from": "Kanca (Hook)", "to": "Hook" },
+      { "from": "Yan Servis (Sidecar)", "to": "Sidecar" }
+    ],
+    "ar": [
+      { "from": "الوكلاء الفرعيين", "to": "Subagents" },
+      { "from": "الوكيل الفرعي", "to": "Subagent" },
+      { "from": "شجرة العمل", "to": "Worktree" },
+      { "from": "شجرة عمل", "to": "Worktree" },
+      { "from": "الخطاف", "to": "Hook" },
+      { "from": "خدمة جانبية (Sidecar)", "to": "Sidecar" }
+    ],
+    "fa": [
+      { "from": "عامل‌های فرعی", "to": "Subagents" },
+      { "from": "عامل فرعی", "to": "Subagent" },
+      { "from": "درخت کاری", "to": "Worktree" },
+      { "from": "سرویس جانبی (Sidecar)", "to": "Sidecar" }
+    ],
+    "hi": [
+      { "from": "उप-एजेंट", "to": "Subagent" },
+      { "from": "एजेंट", "to": "Agent" },
+      { "from": "वर्कट्री", "to": "Worktree" },
+      { "from": "हुक (Hook)", "to": "Hook" },
+      { "from": "साइडकार (Sidecar)", "to": "Sidecar" }
+    ],
+    "id": [
+      { "from": "Sub-agen", "to": "Subagent" },
+      { "from": "sub-agen", "to": "Subagent" }
+    ],
+    "vi": [
+      { "from": "Tác tử con", "to": "Subagent" },
+      { "from": "tác tử con", "to": "Subagent" },
+      { "from": "Cây làm việc (Worktree)", "to": "Worktree" },
+      { "from": "cây làm việc", "to": "Worktree" },
+      { "from": "Dịch vụ phụ trợ (Sidecar)", "to": "Sidecar" }
+    ],
+    "th": [
+      { "from": "เอเจนต์ย่อย", "to": "Subagent" },
+      { "from": "เอเจนต์", "to": "Agent" },
+      { "from": "เวิร์กทรี", "to": "Worktree" },
+      { "from": "ฮุก (Hook)", "to": "Hook" },
+      { "from": "บริการเสริม (Sidecar)", "to": "Sidecar" }
+    ],
+    "ms": [
+      { "from": "Sub-ejen", "to": "Subagent" },
+      { "from": "Pokok Kerja", "to": "Worktree" },
+      { "from": "Cangkuk", "to": "Hook" }
     ]
   }
 }

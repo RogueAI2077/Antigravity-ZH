@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="./assets/banner.svg" width="100%" alt="Antigravity-ZH Banner" />
+<img src="./assets/banner.svg" width="100%" alt="Antigravity-ZH v2.0 Global Localization Banner" />
 
-# Antigravity-ZH
+# Antigravity-ZH (v2.0 Global Edition)
 
-**Non-invasive Simplified & Traditional Chinese (`zh-CN` / `zh-TW`) UI Localization Suite for Google Antigravity 2.x**
+**Non-invasive 21-Language Global UI Localization Suite (with Arabic & Persian RTL) for Google Antigravity 2.x on macOS & Windows**
 
 <p>
   <a href="../README.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <b>English</b>
@@ -15,17 +15,22 @@
 ---
 
 > [!NOTE]
-> **Unofficial Community Project**: This is an independent community localization suite for Google Antigravity and is not affiliated with, endorsed, or sponsored by Google LLC.  
+> **Unofficial Community Project**: Independent community localization suite for Google Antigravity; not affiliated with, endorsed, or sponsored by Google LLC.  
 > **Personal Non-Commercial License**: Free for personal, educational, and non-commercial use. Commercial resale or paid bundling is strictly prohibited (see [LICENSE](../LICENSE)).
 
-## Key Highlights
+## Key Highlights (v2.0)
 
-- **100% Non-Invasive (Runtime I18N)**: Never unpacks or modifies `app.asar` or application binaries. Preserves official Apple code signatures, OS permissions, and seamless client auto-updates across `v2.x` releases (verified on **`v2.36.0`**).
-- **Sub-2ms In-Memory Switching**: Switch instantaneously between **Simplified Chinese (`zh-CN`)**, **Traditional Chinese (`zh-TW`)**, and **English (`EN`)** with zero window reloads.
-- **Developer Terminology Mode**: Optional one-click toggle to preserve core technical terms (`Agent`, `Subagent`, `Skill`, `MCP`, `Worktree`, `Artifact`, `Hook`) in English while localizing surrounding UI chrome.
-- **Comprehensive Coverage**: 2,650+ curated static entries per locale + 80+ dynamic regex templates covering Settings, Sidebars, Chat, Permissions, Git/Worktrees, Automations, all 16 built-in Skills, and 109 Marketplace plugin descriptions.
-- **Strict Code & Dev-Server Isolation**: Automatically skips `.monaco-editor`, `.xterm`, code blocks, Markdown bodies, user conversation titles, and local `localhost` preview servers.
-- **Zero External Dependencies**: Built purely on Node.js `>= 22.0.0` standard library modules with zero external network traffic.
+- **21 Global Languages + Lossless English Restore**: Complete, validated UI packs (**2,653 entries + 80+ dynamic templates per language = 55,713 entries total**) covering:
+  - **East Asia**: Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Korean (`ko`)
+  - **Europe & Americas**: Spanish (`es`), Portuguese - Brazil (`pt-BR`), French (`fr`), German (`de`), Russian (`ru`), Italian (`it`), Polish (`pl`), Dutch (`nl`), Ukrainian (`uk`)
+  - **Middle East & Eurasia**: Turkish (`tr`), Arabic (`ar` · **RTL**), Persian (`fa` · **RTL**)
+  - **South & Southeast Asia**: Hindi (`hi`), Indonesian (`id`), Vietnamese (`vi`), Thai (`th`), Malay (`ms`)
+- **100% Non-Invasive (Zero `app.asar` Patching)**: Never touches official binaries or app bundles. Preserves macOS notarization/code-signing, OS permissions, and seamless auto-updates across `v2.x` releases (verified on **`v2.36.0`**).
+- **Lean Startup + On-Demand CDP Streaming**: Injects only the active language (~200 KB) on startup and streams any of the other 20 languages on-demand via Chrome DevTools Protocol (`Runtime.addBinding`) in ~5ms, then caches in memory for `<2ms` switches.
+- **Native RTL Layout with Strict Code Isolation**: Automatically switches document direction to `rtl` for Arabic (`ar`) and Persian (`fa`) while strictly isolating `.monaco-editor`, `.xterm`, code blocks, file trees, breadcrumbs, and Git branch names as `ltr`.
+- **Developer Terminology Mode (All 21 Locales)**: One-click switch to preserve core technical terms (`Agent`, `Subagent`, `Skill`, `MCP`, `Worktree`, `Artifact`, `Hook`) in English across every language.
+- **Searchable 22-Language Floating Capsule + Native Settings Dropdown**: Quickly filter languages by native name, English name, or locale code (`ja`, `ar`, `de`, `zh-TW`), or press `⌥⇧L` / `Alt+Shift+L` to toggle instantaneously between your localized UI and original English.
+- **Zero External Dependencies**: Pure Node.js `>= 22.0.0` standard library, 100% offline over loopback `127.0.0.1`.
 
 ## Quick Start
 
@@ -37,24 +42,34 @@ cd Antigravity-ZH
 ### macOS
 
 ```bash
-./install.sh            # Simplified Chinese (zh-CN)
-./install.sh zh-TW      # Traditional Chinese (zh-TW)
+./install.sh            # Auto-detect OS locale (fallback: zh-CN)
+./install.sh ja         # Japanese
+./install.sh ko         # Korean
+./install.sh de         # German
+./install.sh es         # Spanish
+./install.sh ar         # Arabic (RTL)
+./install.sh tr         # Turkish
 ./uninstall.sh          # Clean uninstall & restore English
 ```
 
 ### Windows
 
-Double-click `install.cmd` (or `uninstall.cmd` to remove), or run from terminal:
+Double-click `install.cmd` (auto-detects system locale), or specify a language from terminal:
 
 ```bat
-.\install.cmd
+.\install.cmd -Lang ja
+.\install.cmd -Lang de -DevTerms
+.\install.cmd -Lang ar
 .\uninstall.cmd
 ```
 
-## Shortcuts
+## Shortcuts & CLI
 
-- `⌥⇧L` / `Alt+Shift+L`: Cycle `zh-CN ⇄ zh-TW ⇄ English`
-- `⌥⇧B` / `Alt+Shift+B`: Show / hide the bottom-right floating quick capsule
+- `⌥⇧L` / `Alt+Shift+L`: Toggle `Active Localized Language ⇄ Original English`
+- `⌥⇧B` / `Alt+Shift+B`: Show / hide the searchable floating language capsule
+- `node ./bin/agzh.mjs list`: List all 21 supported locales & entry counts
+- `node ./bin/agzh.mjs use <locale>`: Live-switch language (`ja`, `ko`, `de`, `ar`, `en`, etc.)
+- `npm run validate`: Run strict key-parity & placeholder validation across all 21 locales
 
 ## License
 

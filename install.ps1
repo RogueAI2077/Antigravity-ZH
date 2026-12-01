@@ -1,6 +1,6 @@
-﻿# install.ps1 — Windows one-click installer for Antigravity-ZH (PowerShell 5.1+ / pwsh 7+)
+﻿# install.ps1 — Windows one-click installer for Antigravity-ZH v2.0 (21 Global Languages + RTL)
 param(
-  [string]$Lang = "zh-CN",
+  [string]$Lang = "auto",
   [switch]$DevTerms
 )
 

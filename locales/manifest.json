@@ -1,18 +1,174 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "defaultLocale": "zh-CN",
   "locales": [
     {
       "id": "zh-CN",
       "label": "简体中文",
+      "englishName": "Simplified Chinese",
       "shortLabel": "简",
-      "nativeName": "简体中文 (中国大陆)"
+      "dir": "ltr",
+      "region": "East Asia"
     },
     {
       "id": "zh-TW",
       "label": "繁體中文",
+      "englishName": "Traditional Chinese",
       "shortLabel": "繁",
-      "nativeName": "繁體中文 (正體慣用詞)"
+      "dir": "ltr",
+      "region": "East Asia"
+    },
+    {
+      "id": "ja",
+      "label": "日本語",
+      "englishName": "Japanese",
+      "shortLabel": "日",
+      "dir": "ltr",
+      "region": "East Asia"
+    },
+    {
+      "id": "ko",
+      "label": "한국어",
+      "englishName": "Korean",
+      "shortLabel": "한",
+      "dir": "ltr",
+      "region": "East Asia"
+    },
+    {
+      "id": "es",
+      "label": "Español",
+      "englishName": "Spanish",
+      "shortLabel": "ES",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "pt-BR",
+      "label": "Português (Brasil)",
+      "englishName": "Portuguese (Brazil)",
+      "shortLabel": "PT",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "fr",
+      "label": "Français",
+      "englishName": "French",
+      "shortLabel": "FR",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "de",
+      "label": "Deutsch",
+      "englishName": "German",
+      "shortLabel": "DE",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "ru",
+      "label": "Русский",
+      "englishName": "Russian",
+      "shortLabel": "RU",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "it",
+      "label": "Italiano",
+      "englishName": "Italian",
+      "shortLabel": "IT",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "pl",
+      "label": "Polski",
+      "englishName": "Polish",
+      "shortLabel": "PL",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "nl",
+      "label": "Nederlands",
+      "englishName": "Dutch",
+      "shortLabel": "NL",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "uk",
+      "label": "Українська",
+      "englishName": "Ukrainian",
+      "shortLabel": "UK",
+      "dir": "ltr",
+      "region": "Europe & Americas"
+    },
+    {
+      "id": "tr",
+      "label": "Türkçe",
+      "englishName": "Turkish",
+      "shortLabel": "TR",
+      "dir": "ltr",
+      "region": "Middle East & Eurasia"
+    },
+    {
+      "id": "ar",
+      "label": "العربية",
+      "englishName": "Arabic",
+      "shortLabel": "AR",
+      "dir": "rtl",
+      "region": "Middle East & Eurasia"
+    },
+    {
+      "id": "fa",
+      "label": "فارسی",
+      "englishName": "Persian",
+      "shortLabel": "FA",
+      "dir": "rtl",
+      "region": "Middle East & Eurasia"
+    },
+    {
+      "id": "hi",
+      "label": "हिन्दी",
+      "englishName": "Hindi",
+      "shortLabel": "HI",
+      "dir": "ltr",
+      "region": "South & Southeast Asia"
+    },
+    {
+      "id": "id",
+      "label": "Bahasa Indonesia",
+      "englishName": "Indonesian",
+      "shortLabel": "ID",
+      "dir": "ltr",
+      "region": "South & Southeast Asia"
+    },
+    {
+      "id": "vi",
+      "label": "Tiếng Việt",
+      "englishName": "Vietnamese",
+      "shortLabel": "VI",
+      "dir": "ltr",
+      "region": "South & Southeast Asia"
+    },
+    {
+      "id": "th",
+      "label": "ไทย",
+      "englishName": "Thai",
+      "shortLabel": "TH",
+      "dir": "ltr",
+      "region": "South & Southeast Asia"
+    },
+    {
+      "id": "ms",
+      "label": "Bahasa Melayu",
+      "englishName": "Malay",
+      "shortLabel": "MS",
+      "dir": "ltr",
+      "region": "South & Southeast Asia"
     }
   ]
 }

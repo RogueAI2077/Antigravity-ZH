@@ -1,12 +1,12 @@
 /**
  * src/runtime/dom-engine.js
- * Self-contained client-side localization engine for Google Antigravity.
+ * Self-contained global client-side localization engine for Google Antigravity (v2.0 — 21 Locales + RTL + English).
  *
  * Architecture:
- *  - Holds both Simplified (zh-CN) & Traditional (zh-TW) packs + glossary transformer in memory.
- *  - Switches languages and developer-term preferences instantaneously (<2ms) via localStorage + BroadcastChannel,
- *    requiring zero round-trips to the background watcher.
+ *  - Lean initial memory footprint: boots with active locale pack (~200 KB) and streams any of the other 20 locales
+ *    on-demand over the existing CDP channel via Runtime.addBinding (__AGZH_HOST_CALL__) in ~5ms, then caches in memory.
  *  - Dual WeakMap ledger restores original TextNodes and Element attributes with zero DOM attribute clutter.
+ *  - Clean RTL support for Arabic (ar) and Persian (fa) with strict LTR isolation for code, terminals, and paths.
  */
 (() => {
   const SKIP_ZONES = [
@@ -90,6 +90,54 @@
     'Esc'
   ]);
 
+  const EN_UI_CONTROLS = Object.freeze({
+    cardTitle: 'Interface Language & Controls',
+    langLabel: 'Display Language',
+    langDesc: 'Switch instantaneously across 21 global languages or original English without restarting (shortcut ⌥⇧L / Alt+Shift+L).',
+    termsLabel: 'Preserve Developer Terms',
+    termsDesc: 'Keep core technical terms (Agent, Subagent, Skill, MCP, Worktree, Artifact, Hook) in English.',
+    pillLabel: 'Floating Quick Capsule',
+    pillDesc: 'Show a compact draggable language capsule in the bottom-right corner (shortcut ⌥⇧B / Alt+Shift+B).',
+    searchLangPlaceholder: 'Search 22 languages (e.g. 日本語, ar, de)...',
+    restoreEnglishBtn: 'Original EN',
+    scanBtn: 'Copy Untranslated Strings',
+    scanCopied: 'Copied {n} untranslated strings',
+    scanEmpty: 'All visible strings on this page are localized',
+    hidePillMenu: 'Hide Floating Capsule (⌥⇧B / Alt+Shift+B)',
+    toastSwitched: 'Language: {name}',
+    toastLoading: 'Loading language pack: {name}...',
+    toastTermsOn: 'Developer terms: preserved in English',
+    toastTermsOff: 'Developer terms: fully localized',
+    toastPillHidden: 'Floating capsule hidden (press ⌥⇧B to restore)',
+    toastPillShown: 'Floating capsule visible'
+  });
+
+  const RTL_STYLE_CSS = `
+    html[data-agzh-dir="rtl"] code,
+    html[data-agzh-dir="rtl"] pre,
+    html[data-agzh-dir="rtl"] kbd,
+    html[data-agzh-dir="rtl"] samp,
+    html[data-agzh-dir="rtl"] .code-block,
+    html[data-agzh-dir="rtl"] .katex,
+    html[data-agzh-dir="rtl"] .monaco-editor,
+    html[data-agzh-dir="rtl"] .monaco-diff-editor,
+    html[data-agzh-dir="rtl"] .xterm,
+    html[data-agzh-dir="rtl"] [data-testid="markdown-code-block-preview"],
+    html[data-agzh-dir="rtl"] [data-testid="terminal-surface"],
+    html[data-agzh-dir="rtl"] [data-testid="terminal-tab-surface"],
+    html[data-agzh-dir="rtl"] [data-testid="standalone-terminal-view"],
+    html[data-agzh-dir="rtl"] [data-testid="tab-file-tree-sidebar"],
+    html[data-agzh-dir="rtl"] [data-testid="breadcrumb-segment"],
+    html[data-agzh-dir="rtl"] [data-testid="file-title-name"],
+    html[data-agzh-dir="rtl"] [data-testid="branch-pill-label"],
+    html[data-agzh-dir="rtl"] [data-testid="branch-option"],
+    html[data-agzh-dir="rtl"] input[type="url"],
+    html[data-agzh-dir="rtl"] input[type="email"] {
+      direction: ltr !important;
+      unicode-bidi: isolate;
+    }
+  `;
+
   const MODEL_NAME_PATTERN = /^(?:Gemini|Claude|GPT|Llama|Qwen|DeepSeek|Gemma)\b/i;
   const LATIN_CHAR_PATTERN = /[A-Za-z]/;
   const CJK_CHAR_PATTERN = /[\u3400-\u9fff]/;
@@ -97,7 +145,7 @@
 
   const STORAGE_PREFS_KEY = 'agzh:prefs:v1';
   const STORAGE_POS_KEY = 'agzh:capsule-pos:v1';
-  const STORAGE_LAST_ZH_KEY = 'agzh:last-zh:v1';
+  const STORAGE_LAST_LOCALE_KEY = 'agzh:last-zh:v1';
   const BUS_CHANNEL_NAME = 'agzh:sync-bus';
 
   const UNIT_ALIASES = {
@@ -123,22 +171,33 @@
     return String(tpl).replace(/\{(\w+)\}/g, (_, k) => (map[k] !== undefined ? String(map[k]) : ''));
   }
 
-  function formatSpan(raw, units) {
-    const u = units || { d: '天', h: '小时', m: '分钟', s: '秒' };
+  function formatSpan(raw, units, spanSeparator) {
+    const u = units || { d: 'd', h: 'h', m: 'm', s: 's' };
+    const sep = typeof spanSeparator === 'string' ? spanSeparator : ' ';
     const text = String(raw || '').trim();
-    if (text === '<1m' || text === '< 1m') return u.underMin || '不到 1 分钟';
+    if (text === '<1m' || text === '< 1m') return u.underMin || '<1m';
+
+    const tokenRe = /(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/gi;
+    const parts = [];
+    let match;
+    while ((match = tokenRe.exec(text)) !== null) {
+      const alias = UNIT_ALIASES[match[2].toLowerCase()] || match[2].toLowerCase();
+      const unitStr = u[alias] || match[2];
+      const innerJoin = sep === '' || u._tightUnit === true ? '' : ' ';
+      parts.push(`${match[1]}${innerJoin}${unitStr}`);
+    }
+    if (parts.length > 0) return parts.join(sep);
+
     return text
-      .replace(/(\d+)\s*(?:days?|d)\b/gi, `$1${u.d}`)
-      .replace(/(\d+)\s*(?:hours?|hrs?|h)\b/gi, `$1${u.h}`)
-      .replace(/(\d+)\s*(?:minutes?|mins?|m)\b/gi, `$1${u.m}`)
-      .replace(/(\d+)\s*(?:seconds?|secs?|s)\b/gi, `$1${u.s}`)
-      .replace(/,\s*/g, '')
-      .replace(/([\u4e00-\u9fff])\s+(\d)/g, '$1$2')
+      .replace(/(\d+)\s*(?:days?|d)\b/gi, `$1${sep === '' ? '' : ' '}${u.d || 'd'}`)
+      .replace(/(\d+)\s*(?:hours?|hrs?|h)\b/gi, `$1${sep === '' ? '' : ' '}${u.h || 'h'}`)
+      .replace(/(\d+)\s*(?:minutes?|mins?|m)\b/gi, `$1${sep === '' ? '' : ' '}${u.m || 'm'}`)
+      .replace(/(\d+)\s*(?:seconds?|secs?|s)\b/gi, `$1${sep === '' ? '' : ' '}${u.s || 's'}`)
       .replace(/\s+/g, ' ')
       .trim();
   }
 
-  function applyDynamicTemplates(text, rules, table, lowerTable) {
+  function applyDynamicTemplates(text, rules, table, lowerTable, spanSeparator) {
     if (!rules || typeof rules !== 'object') return null;
     const units = rules.units || {};
     const periods = rules.periods || {};
@@ -247,7 +306,7 @@
       return fillTemplate(rules.percentLeft, { n: m[1] });
     }
     if ((m = text.match(/^((?:\d+\s*[dhms]\s*)+)left$/i))) {
-      return fillTemplate(rules.spanLeft, { span: formatSpan(m[1], units) });
+      return fillTemplate(rules.spanLeft, { span: formatSpan(m[1], units, spanSeparator) });
     }
     if (/^just now$/i.test(text)) return rules.justNow || null;
 
@@ -256,25 +315,29 @@
       return fillTemplate(rules.timeAgo, { n: m[1], unit: units[key] || m[2] });
     }
     if ((m = text.match(/^Resets in\s+(.+)$/i))) {
-      return fillTemplate(rules.resetsIn, { span: formatSpan(m[1], units) });
+      return fillTemplate(rules.resetsIn, { span: formatSpan(m[1], units, spanSeparator) });
     }
     if ((m = text.match(/^(\d+)\s*([smhd])\s+limit,\s*resets in\s+(.+)$/i))) {
       const key = UNIT_ALIASES[m[2].toLowerCase()] || m[2];
-      return fillTemplate(rules.windowLimitResets, { n: m[1], unit: units[key] || m[2], span: formatSpan(m[3], units) });
+      return fillTemplate(rules.windowLimitResets, {
+        n: m[1],
+        unit: units[key] || m[2],
+        span: formatSpan(m[3], units, spanSeparator)
+      });
     }
     if ((m = text.match(/^(Daily|Weekly|Monthly)\s+limit,\s*resets in\s+(.+)$/i))) {
       return fillTemplate(rules.periodLimitResets, {
         period: periods[m[1].toLowerCase()] || m[1],
-        span: formatSpan(m[2], units)
+        span: formatSpan(m[2], units, spanSeparator)
       });
     }
     if ((m = text.match(/^Thinking for\s+(\d+)s$/i))) return fillTemplate(rules.thinkingSeconds, { n: m[1] });
     if ((m = text.match(/^Thought for\s+(\d+)s$/i))) return fillTemplate(rules.thoughtSeconds, { n: m[1] });
     if ((m = text.match(/^Still thinking,\s*(\d+)\s*seconds?$/i))) return fillTemplate(rules.stillThinkingSeconds, { n: m[1] });
     if ((m = text.match(/^Using browser\s*\((\d+)s\)$/i))) return fillTemplate(rules.usingBrowserSeconds, { n: m[1] });
-    if ((m = text.match(/^Worked for\s+(.+)$/i))) return fillTemplate(rules.workedFor, { span: formatSpan(m[1], units) });
-    if ((m = text.match(/^Running for\s+(.+)$/i))) return fillTemplate(rules.runningFor, { span: formatSpan(m[1], units) });
-    if ((m = text.match(/^Up\s+(\d+\s*[dhms].*)$/i))) return fillTemplate(rules.upFor, { span: formatSpan(m[1], units) });
+    if ((m = text.match(/^Worked for\s+(.+)$/i))) return fillTemplate(rules.workedFor, { span: formatSpan(m[1], units, spanSeparator) });
+    if ((m = text.match(/^Running for\s+(.+)$/i))) return fillTemplate(rules.runningFor, { span: formatSpan(m[1], units, spanSeparator) });
+    if ((m = text.match(/^Up\s+(\d+\s*[dhms].*)$/i))) return fillTemplate(rules.upFor, { span: formatSpan(m[1], units, spanSeparator) });
     if ((m = text.match(/^Every\s+(\d+)\s+minutes?(.*)$/i))) return fillTemplate(rules.everyNMinutes, { n: m[1], suffix: m[2] || '' });
     if ((m = text.match(/^Every\s+(\d+)\s+hours?(.*)$/i))) return fillTemplate(rules.everyNHours, { n: m[1], suffix: m[2] || '' });
     if ((m = text.match(/^Daily at\s+(.+)$/i))) return fillTemplate(rules.dailyAt, { time: m[1] });
@@ -390,14 +453,18 @@
       for (const word of glossary.keepExact || []) delete out[word];
       const rules = glossary.replacements?.[localeId] || [];
       if (rules.length > 0) {
+        const isCjk = localeId === 'zh-CN' || localeId === 'zh-TW';
         for (const [k, val] of Object.entries(out)) {
           let next = val;
           for (const r of rules) {
             if (r.from && r.to && next.includes(r.from)) next = next.split(r.from).join(r.to);
           }
-          out[k] = next
-            .replace(/([\u4e00-\u9fff])([A-Za-z])/g, '$1 $2')
-            .replace(/([A-Za-z])([\u4e00-\u9fff])/g, '$1 $2');
+          if (isCjk) {
+            next = next
+              .replace(/([\u4e00-\u9fff])([A-Za-z])/g, '$1 $2')
+              .replace(/([A-Za-z])([\u4e00-\u9fff])/g, '$1 $2');
+          }
+          out[k] = next;
         }
       }
     }
@@ -409,7 +476,9 @@
 
   const LEDGER = (window.__AGZH_STORE__ = window.__AGZH_STORE__ || {
     texts: new WeakMap(),
-    attrs: new WeakMap()
+    attrs: new WeakMap(),
+    origDirCaptured: false,
+    origDir: null
   });
 
   window.__AGZH_BOOT__ = function bootEngine(bootData) {
@@ -417,21 +486,23 @@
     if (window.__AGZH__ && window.__AGZH__.stamp === bootData.stamp) return;
     window.__AGZH__?.disposeListeners?.();
 
-    const { stamp, glossary = {}, packs = {} } = bootData;
+    const { stamp, glossary = {} } = bootData;
+    const packs = Object.assign(Object.create(null), bootData.packs || {});
     const locales = (bootData.locales && bootData.locales.length > 0
       ? bootData.locales
       : [
-          { id: 'zh-CN', label: '简体中文', shortLabel: '简' },
-          { id: 'zh-TW', label: '繁體中文', shortLabel: '繁' },
-          { id: 'en', label: 'English', shortLabel: 'EN' }
+          { id: 'zh-CN', label: '简体中文', englishName: 'Simplified Chinese', shortLabel: '简', dir: 'ltr' },
+          { id: 'zh-TW', label: '繁體中文', englishName: 'Traditional Chinese', shortLabel: '繁', dir: 'ltr' },
+          { id: 'en', label: 'English', englishName: 'English', shortLabel: 'EN', dir: 'ltr' }
         ]
     ).map((item) =>
       item.id === 'en'
-        ? { ...item, label: 'English', shortLabel: 'EN' }
-        : item
+        ? { ...item, label: 'English', englishName: 'English', shortLabel: 'EN', dir: 'ltr' }
+        : { dir: 'ltr', englishName: item.label, ...item }
     );
 
-    // Merge initial disk preferences with browser localStorage so instant in-window switches persist
+    const localeMap = new Map(locales.map((l) => [l.id, l]));
+
     const readStoredPrefs = () => {
       try {
         const raw = localStorage.getItem(STORAGE_PREFS_KEY);
@@ -441,11 +512,24 @@
       }
     };
 
+    const callHostBridge = (payload) => {
+      if (typeof window.__AGZH_HOST_CALL__ !== 'function') return false;
+      try {
+        window.__AGZH_HOST_CALL__(JSON.stringify(payload));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     let state = Object.assign(
       { locale: 'zh-CN', preserveDevTerms: false, showCapsule: true, hotkeys: true },
       bootData.initialPrefs || {},
       readStoredPrefs() || {}
     );
+    if (!localeMap.has(state.locale)) {
+      state.locale = bootData.initialPrefs?.locale || 'zh-CN';
+    }
 
     let activeTable = Object.create(null);
     let normIndex = Object.create(null);
@@ -465,11 +549,44 @@
     let timerToken = 0;
     let toastTimer = 0;
 
+    function getLocaleMetaInfo(locId) {
+      return localeMap.get(locId) || { id: locId, label: locId, englishName: locId, shortLabel: String(locId || 'EN').slice(0, 2).toUpperCase(), dir: 'ltr' };
+    }
+
+    function applyDirection(locId) {
+      const docEl = document.documentElement;
+      if (!docEl || typeof docEl.setAttribute !== 'function') return;
+      if (!LEDGER.origDirCaptured) {
+        LEDGER.origDir = docEl.getAttribute('dir');
+        LEDGER.origDirCaptured = true;
+      }
+      const dir = locId === 'en' ? 'ltr' : packs[locId]?.meta?.dir || getLocaleMetaInfo(locId).dir || 'ltr';
+      const existingStyle = typeof document.getElementById === 'function' ? document.getElementById('agzh-rtl-style') : null;
+
+      if (dir === 'rtl') {
+        docEl.setAttribute('data-agzh-dir', 'rtl');
+        docEl.setAttribute('dir', 'rtl');
+        if (!existingStyle && typeof document.createElement === 'function') {
+          const styleEl = document.createElement('style');
+          styleEl.id = 'agzh-rtl-style';
+          styleEl.setAttribute('data-agzh-ui', '1');
+          styleEl.textContent = RTL_STYLE_CSS;
+          const targetParent = document.head || docEl;
+          targetParent.appendChild(styleEl);
+        }
+      } else {
+        existingStyle?.remove?.();
+        if (typeof docEl.removeAttribute === 'function') docEl.removeAttribute('data-agzh-dir');
+        if (LEDGER.origDir !== null) docEl.setAttribute('dir', LEDGER.origDir);
+        else if (typeof docEl.removeAttribute === 'function') docEl.removeAttribute('dir');
+      }
+    }
+
     function recomputeActiveDictionary() {
       LEDGER.epoch = ++renderEpoch;
       const loc = state.locale;
-      const pack = packs[loc] || packs['zh-CN'] || {};
-      activeMeta = pack.meta || packs['zh-CN']?.meta || {};
+      const pack = loc === 'en' ? null : packs[loc] || null;
+      activeMeta = pack?.meta || {};
       activeTable = buildEffectiveTable(pack, glossary, loc, state.preserveDevTerms);
       normIndex = Object.create(null);
       lowerIndex = Object.create(null);
@@ -485,6 +602,7 @@
         ...FIXED_TERMS,
         ...(state.preserveDevTerms && Array.isArray(glossary.keepExact) ? glossary.keepExact : [])
       ]);
+      applyDirection(loc);
     }
 
     function isSkippedNode(el) {
@@ -522,7 +640,8 @@
         const base = norm.slice(0, -1);
         const baseHit = activeTable[base] ?? normIndex[base] ?? (base.includes(' ') ? lowerIndex[base.toLowerCase()] : undefined);
         if (typeof baseHit === 'string') {
-          mapped = baseHit.endsWith('。') ? baseHit : `${baseHit}。`;
+          const periodChar = typeof activeMeta.period === 'string' ? activeMeta.period : '.';
+          mapped = /[.。।!?؟]$/.test(baseHit) ? baseHit : `${baseHit}${periodChar}`;
         }
       }
 
@@ -533,7 +652,10 @@
       }
 
       if (!LATIN_CHAR_PATTERN.test(trimmed)) return null;
-      const dyn = applyDynamicTemplates(norm, activeMeta.dynamicRules, activeTable, lowerIndex);
+      const spanSep = typeof activeMeta.spanSeparator === 'string'
+        ? activeMeta.spanSeparator
+        : (state.locale === 'zh-CN' || state.locale === 'zh-TW' || state.locale === 'ja' ? '' : ' ');
+      const dyn = applyDynamicTemplates(norm, activeMeta.dynamicRules, activeTable, lowerIndex, spanSep);
       if (typeof dyn === 'string') {
         unseenEnglish.delete(trimmed);
         return raw.replace(trimmed, () => dyn);
@@ -654,17 +776,32 @@
     }
 
     function uiStrings() {
-      return activeMeta.uiControls || packs['zh-CN']?.meta?.uiControls || {};
+      if (state.locale === 'en') return EN_UI_CONTROLS;
+      return Object.assign({}, EN_UI_CONTROLS, activeMeta.uiControls || {});
     }
 
     // -------------------------------------------------------------------------
-    // State Transition (100% in-memory + localStorage + BroadcastChannel)
+    // State Transition (In-Memory Cache + On-Demand CDP Pack Streaming)
     // -------------------------------------------------------------------------
-    function applyPrefs(patch, { broadcast = true, toastText = '' } = {}) {
-      state = Object.assign({}, state, patch);
+    function applyPrefs(patch, { broadcast = true, notifyHost = true, toastText = '' } = {}) {
+      const nextState = Object.assign({}, state, patch);
+
+      if (nextState.locale !== 'en' && !packs[nextState.locale]) {
+        const info = getLocaleMetaInfo(nextState.locale);
+        const sent = notifyHost && callHostBridge({ type: 'requestLocale', locale: nextState.locale, prefs: nextState });
+        if (sent) {
+          const labels = uiStrings();
+          flashHudToast(fillTemplate(labels.toastLoading || 'Loading {name}...', { name: info.label }));
+          return state;
+        }
+        // Fallback when running standalone without CDP host bridge
+        return state;
+      }
+
+      state = nextState;
       if (state.locale !== 'en') {
         try {
-          localStorage.setItem(STORAGE_LAST_ZH_KEY, state.locale);
+          localStorage.setItem(STORAGE_LAST_LOCALE_KEY, state.locale);
         } catch {}
       }
       try {
@@ -680,12 +817,39 @@
       renderAppearanceControls();
       if (toastText) flashHudToast(toastText);
 
+      if (notifyHost) {
+        callHostBridge({ type: 'savePrefs', prefs: state });
+      }
       if (broadcast && syncBus) {
         try {
-          syncBus.postMessage({ type: 'prefs-updated', prefs: state });
+          syncBus.postMessage({ type: 'prefs-updated', prefs: state, pack: state.locale !== 'en' ? packs[state.locale] : null });
         } catch {}
       }
       return state;
+    }
+
+    function receiveLocalePack(localeId, packData, syncedPrefs = null) {
+      if (localeId && localeId !== 'en' && packData && typeof packData === 'object') {
+        packs[localeId] = packData;
+      }
+      const nextPatch = Object.assign({}, syncedPrefs && typeof syncedPrefs === 'object' ? syncedPrefs : {}, { locale: localeId });
+      const info = getLocaleMetaInfo(localeId);
+      const nextLabels = localeId === 'en' ? EN_UI_CONTROLS : Object.assign({}, EN_UI_CONTROLS, packData?.meta?.uiControls || {});
+      return applyPrefs(nextPatch, {
+        broadcast: true,
+        notifyHost: false,
+        toastText: fillTemplate(nextLabels.toastSwitched || 'Language: {name}', { name: info.label })
+      });
+    }
+
+    function getLastLocalizedId() {
+      try {
+        const saved = localStorage.getItem(STORAGE_LAST_LOCALE_KEY);
+        if (saved && saved !== 'en' && localeMap.has(saved)) return saved;
+      } catch {}
+      if (bootData.initialPrefs?.locale && bootData.initialPrefs.locale !== 'en') return bootData.initialPrefs.locale;
+      const firstLoaded = Object.keys(packs)[0];
+      return firstLoaded || 'zh-CN';
     }
 
     function isPrimaryWorkbench() {
@@ -700,7 +864,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // Shadow-DOM Floating Capsule + HUD Toast
+    // Shadow-DOM Floating Capsule + Searchable 22-Language Popover + HUD Toast
     // -------------------------------------------------------------------------
     function getShadowHost() {
       const mountRoot = document.documentElement || document.body;
@@ -710,11 +874,13 @@
         host = document.createElement('div');
         host.id = 'agzh-overlay-root';
         host.setAttribute('data-agzh-ui', '1');
+        host.setAttribute('dir', 'ltr');
         Object.assign(host.style, {
           position: 'fixed',
           inset: '0',
           pointerEvents: 'none',
-          zIndex: '2147483647'
+          zIndex: '2147483647',
+          direction: 'ltr'
         });
         host.attachShadow({ mode: 'open' });
         mountRoot.appendChild(host);
@@ -731,7 +897,7 @@
       toast.textContent = text;
       toast.classList.add('on');
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('on'), 1400);
+      toastTimer = setTimeout(() => toast.classList.remove('on'), 1500);
     }
 
     async function copyUntranslatedJson(btnEl) {
@@ -739,7 +905,7 @@
       const list = Array.from(unseenEnglish).filter((k) => !activeTable[k]).sort();
       const labels = uiStrings();
       if (list.length === 0) {
-        const msg = labels.scanEmpty || '当前页面已全量覆盖';
+        const msg = labels.scanEmpty;
         flashHudToast(msg);
         if (btnEl) btnEl.textContent = msg;
         return list;
@@ -749,7 +915,7 @@
       try {
         await navigator.clipboard.writeText(JSON.stringify(skeleton, null, 2));
       } catch {}
-      const msg = fillTemplate(labels.scanCopied || '已复制 {n} 条新词条', { n: list.length });
+      const msg = fillTemplate(labels.scanCopied, { n: list.length });
       flashHudToast(msg);
       if (btnEl) btnEl.textContent = msg;
       return list;
@@ -767,28 +933,28 @@
       } catch {}
 
       const labels = uiStrings();
-      const isZh = state.locale !== 'en';
-      const curOption = locales.find((l) => l.id === state.locale) || { shortLabel: 'EN', label: 'English' };
+      const isLocalized = state.locale !== 'en';
+      const curOption = getLocaleMetaInfo(state.locale);
 
       sr.innerHTML = `
         <style>
-          :host { all: initial; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+          :host { all: initial; font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif; direction: ltr; }
           #hud-toast {
             position: fixed; top: 18px; left: 50%; transform: translate(-50%, -8px);
             padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 500;
             background: rgba(20, 20, 24, 0.94); color: #f4f4f5;
             border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(10px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.3); opacity: 0; pointer-events: none;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.32); opacity: 0; pointer-events: none;
             transition: opacity 0.16s ease, transform 0.16s ease;
           }
           #hud-toast.on { opacity: 1; transform: translate(-50%, 0); }
           #capsule {
             position: fixed; right: ${Math.max(8, Number(pos.right) || 16)}px; bottom: ${Math.max(8, Number(pos.bottom) || 16)}px;
             display: ${state.showCapsule ? 'inline-flex' : 'none'}; align-items: center;
-            border-radius: 999px; background: rgba(24, 24, 28, 0.82); color: #e4e4e7;
-            border: 1px solid rgba(255,255,255,0.15); backdrop-filter: blur(12px);
-            box-shadow: 0 4px 14px rgba(0,0,0,0.24); pointer-events: auto; user-select: none;
-            font-size: 12px; opacity: 0.78; transition: opacity 0.16s ease, background 0.16s ease, transform 0.12s ease;
+            border-radius: 999px; background: rgba(24, 24, 28, 0.84); color: #e4e4e7;
+            border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(12px);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.26); pointer-events: auto; user-select: none;
+            font-size: 12px; opacity: 0.82; transition: opacity 0.16s ease, background 0.16s ease;
           }
           #capsule:hover, #capsule.expanded { opacity: 1; background: rgba(24, 24, 28, 0.96); }
           #cap-trigger {
@@ -798,60 +964,115 @@
           }
           .led {
             width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
-            background: ${!isZh ? '#a1a1aa' : state.preserveDevTerms ? '#38bdf8' : '#22c55e'};
+            background: ${!isLocalized ? '#a1a1aa' : state.preserveDevTerms ? '#38bdf8' : '#22c55e'};
           }
           #sheet {
-            position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 196px;
-            background: rgba(22, 22, 26, 0.97); border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 12px; padding: 5px; box-shadow: 0 12px 32px rgba(0,0,0,0.42);
-            display: none; flex-direction: column; gap: 2px;
+            position: absolute; right: 0; bottom: calc(100% + 8px); width: 256px;
+            background: rgba(22, 22, 26, 0.98); border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 12px; padding: 6px; box-shadow: 0 14px 36px rgba(0,0,0,0.48);
+            display: none; flex-direction: column; gap: 4px;
           }
           #sheet.open { display: flex; }
+          #lang-search {
+            width: 100%; box-sizing: border-box; padding: 6px 9px; border-radius: 7px;
+            border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06);
+            color: #f4f4f5; font-size: 12px; outline: none;
+          }
+          #lang-search:focus { border-color: rgba(59, 130, 246, 0.75); background: rgba(255,255,255,0.09); }
+          #lang-search::placeholder { color: #71717a; }
+          #lang-list {
+            max-height: 252px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+            padding-right: 2px;
+          }
+          #lang-list::-webkit-scrollbar { width: 5px; }
+          #lang-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
           .item {
             background: transparent; border: none; border-radius: 7px; color: #e4e4e7;
-            padding: 6px 10px; font-size: 12.5px; cursor: pointer;
-            display: flex; justify-content: space-between; align-items: center; text-align: left;
+            padding: 6px 9px; font-size: 12.5px; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left;
           }
           .item:hover { background: rgba(255,255,255,0.1); color: #fff; }
-          .item.selected { background: rgba(37, 99, 235, 0.28); color: #93c5fd; font-weight: 600; }
-          .rule { height: 1px; background: rgba(255,255,255,0.1); margin: 3px 4px; }
+          .item.selected { background: rgba(37, 99, 235, 0.3); color: #93c5fd; font-weight: 600; }
+          .item-right { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 11px; color: #a1a1aa; }
+          .rtl-tag {
+            font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
+            background: rgba(168, 85, 247, 0.25); color: #d8b4fe; font-weight: 600;
+          }
+          .rule { height: 1px; background: rgba(255,255,255,0.1); margin: 2px 4px; }
           .sub { color: #a1a1aa; font-size: 11.5px; }
         </style>
         <div id="hud-toast"></div>
         <div id="capsule">
-          <button type="button" id="cap-trigger" title="点击切换语言 (简 / 繁 / EN) · 按住可拖拽位置">
+          <button type="button" id="cap-trigger" title="${curOption.label} (${curOption.id}) · Drag to reposition">
             <span class="led"></span>
             <span id="cap-label">${curOption.shortLabel}</span>
           </button>
-          <div id="sheet"></div>
+          <div id="sheet">
+            <input type="text" id="lang-search" autocomplete="off" spellcheck="false" placeholder="${labels.searchLangPlaceholder}" />
+            <div id="lang-list"></div>
+          </div>
         </div>
       `;
 
       const capsule = sr.getElementById('capsule');
       const triggerBtn = sr.getElementById('cap-trigger');
       const sheet = sr.getElementById('sheet');
-      if (!capsule || !triggerBtn || !sheet) return;
+      const searchInput = sr.getElementById('lang-search');
+      const listBox = sr.getElementById('lang-list');
+      if (!capsule || !triggerBtn || !sheet || !searchInput || !listBox) return;
 
-      // Prevent Radix modal outside-pointerdown handlers on document from swallowing capsule clicks
-      const stopBubbleToModal = (ev) => ev.stopPropagation();
-      capsule.addEventListener('pointerdown', stopBubbleToModal);
-      capsule.addEventListener('mousedown', stopBubbleToModal);
+      const stopBubble = (ev) => ev.stopPropagation();
+      capsule.addEventListener('pointerdown', stopBubble);
+      capsule.addEventListener('mousedown', stopBubble);
+      searchInput.addEventListener('keydown', stopBubble);
+      searchInput.addEventListener('keyup', stopBubble);
+      searchInput.addEventListener('keypress', stopBubble);
 
-      for (const opt of locales) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-loc-item', opt.id);
-        b.className = `item ${state.locale === opt.id ? 'selected' : ''}`;
-        b.innerHTML = `<span>${opt.label}</span><span>${state.locale === opt.id ? '✓' : ''}</span>`;
-        b.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          applyPrefs(
-            { locale: opt.id },
-            { toastText: fillTemplate(labels.toastSwitched || '界面语言：{name}', { name: opt.label }) }
+      const renderList = (queryText = '') => {
+        const q = String(queryText || '').trim().toLowerCase();
+        listBox.innerHTML = '';
+
+        const filtered = locales.filter((opt) => {
+          if (!q) return true;
+          return (
+            opt.id.toLowerCase().includes(q) ||
+            String(opt.label || '').toLowerCase().includes(q) ||
+            String(opt.englishName || '').toLowerCase().includes(q) ||
+            String(opt.shortLabel || '').toLowerCase().includes(q)
           );
         });
-        sheet.appendChild(b);
-      }
+
+        // Sort: active locale first, then original manifest order
+        const ordered = q
+          ? filtered
+          : [
+              ...filtered.filter((o) => o.id === state.locale),
+              ...filtered.filter((o) => o.id !== state.locale)
+            ];
+
+        for (const opt of ordered) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.setAttribute('data-loc-item', opt.id);
+          const isSel = state.locale === opt.id;
+          b.className = `item ${isSel ? 'selected' : ''}`;
+          const rtlBadge = opt.dir === 'rtl' ? '<span class="rtl-tag">RTL</span>' : '';
+          b.innerHTML = `<span>${opt.label}</span><span class="item-right">${rtlBadge}<span>${opt.id}</span><span>${isSel ? '✓' : ''}</span></span>`;
+          b.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            sheet.classList.remove('open');
+            capsule.classList.remove('expanded');
+            applyPrefs(
+              { locale: opt.id },
+              { toastText: fillTemplate(labels.toastSwitched, { name: opt.label }) }
+            );
+          });
+          listBox.appendChild(b);
+        }
+      };
+
+      renderList('');
+      searchInput.addEventListener('input', () => renderList(searchInput.value));
 
       const sep = document.createElement('div');
       sep.className = 'rule';
@@ -861,7 +1082,7 @@
       devBtn.type = 'button';
       devBtn.setAttribute('data-action', 'dev-terms');
       devBtn.className = 'item';
-      devBtn.innerHTML = `<span>${labels.termsLabel || '保留开发者核心英文术语'}</span><span>${state.preserveDevTerms ? '✓' : ''}</span>`;
+      devBtn.innerHTML = `<span>${labels.termsLabel}</span><span>${state.preserveDevTerms ? '✓' : ''}</span>`;
       devBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         const next = !state.preserveDevTerms;
@@ -872,7 +1093,7 @@
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
       hideBtn.className = 'item sub';
-      hideBtn.textContent = labels.hidePillMenu || '隐藏悬浮胶囊 (⌥⇧B 唤回)';
+      hideBtn.textContent = labels.hidePillMenu;
       hideBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         applyPrefs({ showCapsule: false }, { toastText: labels.toastPillHidden });
@@ -927,6 +1148,11 @@
         const open = !sheet.classList.contains('open');
         sheet.classList.toggle('open', open);
         capsule.classList.toggle('expanded', open);
+        if (open) {
+          searchInput.value = '';
+          renderList('');
+          setTimeout(() => searchInput.focus(), 20);
+        }
       };
       triggerBtn.addEventListener('click', toggleSheet);
       capsule.addEventListener('contextmenu', toggleSheet);
@@ -1012,44 +1238,84 @@
         wrap.appendChild(row);
       };
 
-      // Segmented Locale Buttons
-      const seg = document.createElement('div');
-      Object.assign(seg.style, {
+      // Native-styled 22-Language Selector + Quick English Toggle
+      const pickerWrap = document.createElement('div');
+      Object.assign(pickerWrap.style, {
         display: 'inline-flex',
-        padding: '2px',
-        borderRadius: '8px',
-        border: '1px solid rgba(128,128,128,0.25)',
-        gap: '2px'
+        alignItems: 'center',
+        gap: '6px'
       });
+
+      const select = document.createElement('select');
+      select.setAttribute('data-agzh-select', 'locale');
+      select.setAttribute('aria-label', labels.langLabel);
+      Object.assign(select.style, {
+        padding: '5px 10px',
+        borderRadius: '7px',
+        border: '1px solid rgba(128,128,128,0.32)',
+        background: 'transparent',
+        color: 'inherit',
+        fontSize: '12.5px',
+        cursor: 'pointer',
+        maxWidth: '240px'
+      });
+
       for (const opt of locales) {
-        const active = state.locale === opt.id;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = opt.label;
-        Object.assign(b.style, {
-          padding: '4px 10px',
-          borderRadius: '6px',
-          border: 'none',
-          fontSize: '12.5px',
-          fontWeight: active ? '600' : '400',
-          cursor: 'pointer',
-          background: active ? '#2563eb' : 'transparent',
-          color: active ? '#fff' : 'inherit'
-        });
-        b.addEventListener('click', () => applyPrefs({ locale: opt.id }));
-        seg.appendChild(b);
+        const o = document.createElement('option');
+        o.value = opt.id;
+        o.textContent =
+          opt.id === 'en'
+            ? 'English (Original)'
+            : `${opt.label} — ${opt.englishName} (${opt.id})${opt.dir === 'rtl' ? ' · RTL' : ''}`;
+        if (state.locale === opt.id) o.selected = true;
+        select.appendChild(o);
       }
-      addSettingRow(labels.langLabel || '界面显示语言', labels.langDesc || '', seg);
+      select.value = state.locale;
+      select.addEventListener('change', () => {
+        const nextOpt = getLocaleMetaInfo(select.value);
+        applyPrefs(
+          { locale: select.value },
+          { toastText: fillTemplate(labels.toastSwitched, { name: nextOpt.label }) }
+        );
+      });
+      pickerWrap.appendChild(select);
+
+      const quickBtn = document.createElement('button');
+      quickBtn.type = 'button';
+      const restoreTarget = state.locale === 'en' ? getLastLocalizedId() : 'en';
+      const restoreInfo = getLocaleMetaInfo(restoreTarget);
+      quickBtn.textContent = state.locale === 'en' ? restoreInfo.shortLabel : 'EN';
+      quickBtn.setAttribute('title', state.locale === 'en' ? restoreInfo.label : labels.restoreEnglishBtn);
+      Object.assign(quickBtn.style, {
+        padding: '5px 9px',
+        borderRadius: '7px',
+        border: '1px solid rgba(128,128,128,0.28)',
+        background: state.locale === 'en' ? '#2563eb' : 'transparent',
+        color: state.locale === 'en' ? '#fff' : 'inherit',
+        fontSize: '12px',
+        fontWeight: '600',
+        cursor: 'pointer'
+      });
+      quickBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyPrefs(
+          { locale: restoreTarget },
+          { toastText: fillTemplate(labels.toastSwitched, { name: restoreInfo.label }) }
+        );
+      });
+      pickerWrap.appendChild(quickBtn);
+
+      addSettingRow(labels.langLabel, labels.langDesc, pickerWrap);
 
       addSettingRow(
-        labels.termsLabel || '保留开发者核心英文术语',
-        labels.termsDesc || '',
+        labels.termsLabel,
+        labels.termsDesc,
         buildToggle(state.preserveDevTerms, (v) => applyPrefs({ preserveDevTerms: v }))
       );
 
       addSettingRow(
-        labels.pillLabel || '右下角快捷悬浮胶囊',
-        labels.pillDesc || '',
+        labels.pillLabel,
+        labels.pillDesc,
         buildToggle(state.showCapsule, (v) => applyPrefs({ showCapsule: v }))
       );
     }
@@ -1063,7 +1329,10 @@
           syncBus = new BroadcastChannel(BUS_CHANNEL_NAME);
           syncBus.onmessage = (ev) => {
             if (ev.data?.type === 'prefs-updated' && ev.data.prefs) {
-              applyPrefs(ev.data.prefs, { broadcast: false });
+              if (ev.data.pack && ev.data.prefs.locale && ev.data.prefs.locale !== 'en') {
+                packs[ev.data.prefs.locale] = ev.data.pack;
+              }
+              applyPrefs(ev.data.prefs, { broadcast: false, notifyHost: false });
             }
           };
         } catch {}
@@ -1076,14 +1345,12 @@
           if (ev.code === 'KeyL') {
             ev.preventDefault();
             ev.stopPropagation();
-            const ids = locales.map((l) => l.id);
-            const next = locales[(ids.indexOf(state.locale) + 1) % ids.length] || locales[0];
-            if (next) {
-              applyPrefs(
-                { locale: next.id },
-                { toastText: fillTemplate(labels.toastSwitched || '{name}', { name: next.label }) }
-              );
-            }
+            const targetId = state.locale === 'en' ? getLastLocalizedId() : 'en';
+            const info = getLocaleMetaInfo(targetId);
+            applyPrefs(
+              { locale: targetId },
+              { toastText: fillTemplate(labels.toastSwitched, { name: info.label }) }
+            );
           } else if (ev.code === 'KeyB') {
             ev.preventDefault();
             ev.stopPropagation();
@@ -1139,6 +1406,14 @@
     }
 
     function start() {
+      // If localStorage remembered a locale whose pack wasn't in the initial lean bundle, request it immediately from host
+      if (state.locale !== 'en' && !packs[state.locale]) {
+        const requested = callHostBridge({ type: 'requestLocale', locale: state.locale, prefs: state });
+        if (!requested) {
+          state.locale = bootData.initialPrefs?.locale || Object.keys(packs)[0] || 'en';
+        }
+      }
+
       recomputeActiveDictionary();
       if (!document.body) return;
       if (state.locale === 'en') restoreEnglishSubtree(document.body);
@@ -1195,6 +1470,7 @@
       disposeListeners();
       document.getElementById('agzh-settings-group')?.remove();
       document.getElementById('agzh-overlay-root')?.remove();
+      applyDirection('en');
       if (document.body) restoreEnglishSubtree(document.body);
       delete window.__AGZH__;
     }
@@ -1202,7 +1478,9 @@
     window.__AGZH__ = {
       stamp,
       getState: () => ({ ...state }),
+      getLoadedLocales: () => Object.keys(packs),
       applyPrefs,
+      receiveLocalePack,
       scanUntranslated() {
         if (document.body && state.locale !== 'en') localizeSubtree(document.body);
         return Array.from(unseenEnglish).filter((k) => !activeTable[k]).sort();

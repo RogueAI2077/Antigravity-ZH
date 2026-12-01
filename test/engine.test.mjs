@@ -1,7 +1,8 @@
 /**
  * test/engine.test.mjs
- * Automated test suite for dual-pack bundling, glossary transformation,
- * in-memory live locale switching, code-zone isolation, and platform discovery.
+ * Automated test suite for v2.0 global 21-locale bundling, glossary transformation,
+ * lean startup + on-demand CDP locale streaming, RTL layout toggling & cleanup,
+ * code-zone isolation, and macOS/Windows platform adapters.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,9 +12,11 @@ import vm from 'node:vm';
 import {
   DOMAIN_MODULES,
   LOCALES_ROOT,
+  buildClientPack,
   compileSelfContainedPayload,
   loadSingleLocalePack,
   readJson,
+  readManifest,
   resolveLocaleTag
 } from '../src/core/bundle.mjs';
 import {
@@ -23,25 +26,49 @@ import {
   readBrowserEndpoint
 } from '../src/host/platform.mjs';
 
-test('Simplified (zh-CN) and Traditional (zh-TW) packs maintain 100% key parity and distinct regional terms', () => {
+test('All 21 global locales maintain 100% key parity with zh-CN baseline and proper RTL flags', () => {
+  const manifest = readManifest();
+  assert.equal(manifest.locales.length, 21, 'Manifest must contain all 21 global locales');
+
+  const baseKeysByMod = {};
   for (const mod of DOMAIN_MODULES) {
-    const cn = readJson(path.join(LOCALES_ROOT, 'zh-CN', mod), null);
-    const tw = readJson(path.join(LOCALES_ROOT, 'zh-TW', mod), null);
-    assert.ok(cn && tw, `Missing module ${mod}`);
-    assert.deepEqual(Object.keys(cn).sort(), Object.keys(tw).sort(), `Key mismatch in ${mod}`);
+    const base = readJson(path.join(LOCALES_ROOT, 'zh-CN', mod), null);
+    assert.ok(base, `Missing baseline module ${mod}`);
+    baseKeysByMod[mod] = Object.keys(base).sort();
   }
 
-  const cnPack = loadSingleLocalePack('zh-CN');
-  const twPack = loadSingleLocalePack('zh-TW');
-  assert.equal(cnPack.count, twPack.count);
-  assert.ok(cnPack.count >= 800);
-  assert.equal(cnPack.entries['Settings'], '设置');
-  assert.equal(twPack.entries['Settings'], '設定');
-  assert.equal(cnPack.entries['Plugins'], '插件');
-  assert.equal(twPack.entries['Plugins'], '外掛程式');
+  const cjkAllowed = new Set(['zh-CN', 'zh-TW', 'ja']);
+  const cjkRe = /[\u4e00-\u9fff]/;
+
+  for (const loc of manifest.locales) {
+    for (const mod of DOMAIN_MODULES) {
+      const data = readJson(path.join(LOCALES_ROOT, loc.id, mod), null);
+      assert.ok(data, `Missing ${loc.id}/${mod}`);
+      assert.deepEqual(Object.keys(data).sort(), baseKeysByMod[mod], `Key mismatch in ${loc.id}/${mod}`);
+      if (!cjkAllowed.has(loc.id)) {
+        for (const [k, v] of Object.entries(data)) {
+          assert.ok(!cjkRe.test(v), `Unexpected CJK leak in ${loc.id}/${mod} key "${k}": ${v}`);
+        }
+      }
+    }
+    const pack = loadSingleLocalePack(loc.id);
+    assert.equal(pack.count, 2653, `Expected 2,653 entries for ${loc.id}`);
+    assert.equal(pack.meta.dir, loc.dir, `RTL/LTR dir mismatch in ${loc.id}/meta.json`);
+  }
+
+  // Spot-check distinct native terms across regions
+  assert.equal(loadSingleLocalePack('zh-CN').entries['Settings'], '设置');
+  assert.equal(loadSingleLocalePack('zh-TW').entries['Settings'], '設定');
+  assert.equal(loadSingleLocalePack('ja').entries['Settings'], '設定');
+  assert.equal(loadSingleLocalePack('ko').entries['Settings'], '설정');
+  assert.equal(loadSingleLocalePack('de').entries['Settings'], 'Einstellungen');
+  assert.equal(loadSingleLocalePack('ar').entries['Settings'], 'الإعدادات');
+  assert.equal(loadSingleLocalePack('tr').entries['Settings'], 'Ayarlar');
+  assert.equal(loadSingleLocalePack('fa').meta.dir, 'rtl');
+  assert.equal(loadSingleLocalePack('ar').meta.dir, 'rtl');
 });
 
-test('Developer glossary keeps technical terms in English dynamically', () => {
+test('Developer glossary keeps technical terms in English across global locales', () => {
   const cnStd = loadSingleLocalePack('zh-CN', { preserveDevTerms: false });
   const cnDev = loadSingleLocalePack('zh-CN', { preserveDevTerms: true });
   assert.equal(cnStd.entries['Subagents'], '子智能体');
@@ -50,12 +77,33 @@ test('Developer glossary keeps technical terms in English dynamically', () => {
 
   const twDev = loadSingleLocalePack('zh-TW', { preserveDevTerms: true });
   assert.equal(twDev.entries['Work in a New Worktree'], '在新 Worktree 中執行');
+
+  const jaDev = loadSingleLocalePack('ja', { preserveDevTerms: true });
+  assert.equal(jaDev.entries['Subagents'], undefined);
+  assert.ok(jaDev.entries['Stop All Subagents'].includes('Subagent'));
+
+  const arDev = loadSingleLocalePack('ar', { preserveDevTerms: true });
+  assert.equal(arDev.entries['Subagents'], undefined);
+  assert.ok(arDev.entries['Stop All Subagents'].includes('Subagents'));
 });
 
-test('Locale tag resolver normalizes common variants', () => {
+test('Locale tag resolver normalizes global variants and lean payload avoids bloat', () => {
   assert.equal(resolveLocaleTag('zh_CN'), 'zh-CN');
   assert.equal(resolveLocaleTag('zh-HK'), 'zh-TW');
+  assert.equal(resolveLocaleTag('jp'), 'ja');
+  assert.equal(resolveLocaleTag('kr'), 'ko');
+  assert.equal(resolveLocaleTag('es-419'), 'es');
+  assert.equal(resolveLocaleTag('pt_BR'), 'pt-BR');
+  assert.equal(resolveLocaleTag('de-AT'), 'de');
+  assert.equal(resolveLocaleTag('ar-SA'), 'ar');
+  assert.equal(resolveLocaleTag('farsi'), 'fa');
+  assert.equal(resolveLocaleTag('ua'), 'uk');
+  assert.equal(resolveLocaleTag('turkish'), 'tr');
   assert.equal(resolveLocaleTag('en-US'), 'en');
+
+  const lean = compileSelfContainedPayload({ prefsOverride: { locale: 'zh-CN' } });
+  assert.deepEqual(lean.embeddedLocales, ['zh-CN']);
+  assert.ok(Buffer.byteLength(lean.script, 'utf8') < 350_000, 'Lean startup payload should stay under 350 KB');
 });
 
 function buildMockDom() {
@@ -84,6 +132,8 @@ function buildMockDom() {
       this.tagName = tag.toUpperCase();
       this.id = '';
       this.className = '';
+      this.value = '';
+      this.selected = false;
       this.style = {};
       this.attrs = new Map();
       this.shadowRoot = null;
@@ -104,6 +154,11 @@ function buildMockDom() {
       if (k === 'id') return this.id || null;
       if (k === 'class') return this.className || null;
       return this.attrs.get(k) ?? null;
+    }
+    removeAttribute(k) {
+      if (k === 'id') this.id = '';
+      else if (k === 'class') this.className = '';
+      this.attrs.delete(k);
     }
     appendChild(ch) {
       ch.parentNode = this;
@@ -182,11 +237,19 @@ function buildMockDom() {
     }
   }
 
+  const html = new FakeElement('html');
+  const head = new FakeElement('head');
   const body = new FakeElement('body');
+  html.appendChild(head);
+  html.appendChild(body);
+
   const document = {
+    documentElement: html,
+    head,
     body,
     createElement: (t) => new FakeElement(t),
-    getElementById: (id) => body.querySelector(`#${id}`),
+    getElementById: (id) => html.querySelector(`#${id}`),
+    querySelector: (sel) => html.querySelector(sel),
     addEventListener() {},
     removeEventListener() {},
     createTreeWalker(root, mask, filter) {
@@ -217,11 +280,11 @@ function buildMockDom() {
       };
     }
   };
-  return { document, body };
+  return { document, html, head, body };
 }
 
-test('Self-contained dual-pack client engine switches zh-CN <-> zh-TW <-> DevTerms <-> English purely in memory', () => {
-  const { document, body } = buildMockDom();
+test('Client engine supports on-demand CDP locale streaming (zh-CN -> ja -> de -> ar RTL -> en) and clean RTL teardown', () => {
+  const { document, html, body } = buildMockDom();
 
   const btn = document.createElement('button');
   btn.setAttribute('title', 'Open Settings');
@@ -244,6 +307,7 @@ test('Self-contained dual-pack client engine switches zh-CN <-> zh-TW <-> DevTer
   body.appendChild(theme);
 
   const store = new Map();
+  const hostCalls = [];
   const ctx = {
     window: null,
     document,
@@ -265,42 +329,85 @@ test('Self-contained dual-pack client engine switches zh-CN <-> zh-TW <-> DevTer
   ctx.window.addEventListener = () => {};
   ctx.window.removeEventListener = () => {};
 
-  const { script } = compileSelfContainedPayload();
+  // Simulated CDP host bridge (__AGZH_HOST_CALL__) serving packs on-demand
+  ctx.window.__AGZH_HOST_CALL__ = (raw) => {
+    const req = JSON.parse(raw);
+    hostCalls.push(req);
+    if (req.type === 'requestLocale') {
+      const pack = buildClientPack(req.locale);
+      ctx.window.__AGZH__.receiveLocalePack(req.locale, pack, req.prefs);
+    }
+  };
+
+  // Boot with lean single-locale zh-CN bundle
+  const { script } = compileSelfContainedPayload({ prefsOverride: { locale: 'zh-CN' } });
   vm.createContext(ctx);
   vm.runInContext(script, ctx);
 
-  // Initial zh-CN
+  // 1. Initial zh-CN
   assert.equal(btn.textContent, '停止所有子智能体');
   assert.equal(btn.getAttribute('title'), '打开设置');
   assert.equal(quota.textContent, '2小时15分钟后重置');
   assert.equal(code.textContent, 'Stop All Subagents');
   assert.equal(btn.attrs.size, 1); // Zero extra DOM attributes
+  assert.equal(html.getAttribute('dir'), null);
 
-  // Instant in-memory switch to zh-TW (no daemon roundtrip!)
-  ctx.window.__AGZH__.applyPrefs({ locale: 'zh-TW' });
-  assert.equal(btn.textContent, '停止所有子代理');
-  assert.equal(btn.getAttribute('title'), '開啟設定');
-  assert.equal(quota.textContent, '2小時15分鐘後重置');
+  // Verify settings dropdown contains all 22 options (21 localized + English)
+  const selectEl = document.querySelector('[data-agzh-select="locale"]');
+  assert.ok(selectEl, 'Settings locale dropdown should be mounted');
+  assert.equal(selectEl.childNodes.length, 22);
 
-  // Instant in-memory toggle of preserveDevTerms
+  // 2. On-demand CDP switch to Japanese (ja)
+  ctx.window.__AGZH__.applyPrefs({ locale: 'ja' });
+  assert.equal(btn.textContent, 'すべてのサブエージェントを停止');
+  assert.equal(quota.textContent, '2時間15分後にリセット');
+  assert.ok(ctx.window.__AGZH__.getLoadedLocales().includes('ja'));
+
+  // 3. On-demand CDP switch to German (de) — verifies spaced duration formatting
+  ctx.window.__AGZH__.applyPrefs({ locale: 'de' });
+  assert.equal(btn.textContent, 'Alle Unteragenten stoppen');
+  assert.equal(quota.textContent, 'Zurücksetzung in 2 Std. 15 Min.');
+
+  // 4. On-demand CDP switch to Korean (ko) — verifies tight unit + space separator
+  ctx.window.__AGZH__.applyPrefs({ locale: 'ko' });
+  assert.equal(quota.textContent, '2시간 15분 후 초기화');
+
+  // 5. On-demand CDP switch to Arabic (ar) — verifies RTL dir + isolation stylesheet
+  ctx.window.__AGZH__.applyPrefs({ locale: 'ar' });
+  assert.equal(btn.textContent, 'إيقاف جميع الوكلاء الفرعيين');
+  assert.equal(html.getAttribute('dir'), 'rtl');
+  assert.equal(html.getAttribute('data-agzh-dir'), 'rtl');
+  assert.ok(document.getElementById('agzh-rtl-style'), 'RTL isolation stylesheet should be injected');
+  assert.equal(code.textContent, 'Stop All Subagents');
+
+  // 6. Toggle developer terms in Arabic
   ctx.window.__AGZH__.applyPrefs({ preserveDevTerms: true });
-  assert.equal(btn.textContent, '停止所有 Subagent');
+  assert.ok(btn.textContent.includes('Subagents'));
 
-  // Instant switch to English
+  // 7. Instant switch to English — restores strings AND cleans up RTL attributes/styles
   ctx.window.__AGZH__.applyPrefs({ locale: 'en' });
   assert.equal(btn.textContent, 'Stop All Subagents');
   assert.equal(btn.getAttribute('title'), 'Open Settings');
   assert.equal(quota.textContent, 'Resets in 2h 15m');
+  assert.equal(html.getAttribute('dir'), null);
+  assert.equal(html.getAttribute('data-agzh-dir'), null);
+  assert.equal(document.getElementById('agzh-rtl-style'), null);
 
-  // Unmount cleanup
+  // 8. Switch back to cached zh-CN without triggering another requestLocale host call
+  const reqCountBefore = hostCalls.filter((c) => c.type === 'requestLocale').length;
+  ctx.window.__AGZH__.applyPrefs({ locale: 'zh-CN', preserveDevTerms: false });
+  const reqCountAfter = hostCalls.filter((c) => c.type === 'requestLocale').length;
+  assert.equal(reqCountAfter, reqCountBefore, 'Cached locale should switch purely in memory without host request');
+  assert.equal(btn.textContent, '停止所有子智能体');
+
+  // 9. Unmount cleanup
   ctx.window.__AGZH__.unmount();
   assert.equal(document.getElementById('agzh-settings-group'), null);
 });
 
-test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitles, and 600+ char skill descriptions all localize cleanly', () => {
+test('Sidebar headers, composer placeholder, dynamic subtitles, and 600+ char skill descriptions localize cleanly', () => {
   const { document, body } = buildMockDom();
 
-  // 1. Virtualized left sidebar: section headers & empty placeholders translate, user conversation rows stay untouched
   const sidebar = document.createElement('div');
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
   const projHeader = document.createElement('span');
@@ -313,14 +420,13 @@ test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitle
   userRow.setAttribute('data-sidebar-row-id', 'cascade-123');
   const userRowTitle = document.createElement('span');
   userRowTitle.setAttribute('class', 'truncate');
-  userRowTitle.textContent = 'Models'; // User named their chat "Models" -> must NOT be translated!
+  userRowTitle.textContent = 'Models';
   userRow.appendChild(userRowTitle);
   sidebar.appendChild(projHeader);
   sidebar.appendChild(emptyHint);
   sidebar.appendChild(userRow);
   body.appendChild(sidebar);
 
-  // 2. Project settings dynamic subtitle + long paragraph + split breakdown nodes + Global badge + builtin skill
   const projDesc = document.createElement('p');
   projDesc.textContent = 'Manage project folders and settings.';
   body.appendChild(projDesc);
@@ -343,7 +449,6 @@ test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitle
     'Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.';
   body.appendChild(skillDesc);
 
-  // 3. Lexical chat composer placeholder
   const composerPh = document.createElement('p');
   composerPh.setAttribute('data-lexical-placeholder', 'true');
   composerPh.textContent = 'Ask anything, @ to mention, / for actions';
@@ -371,14 +476,13 @@ test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitle
   ctx.window.addEventListener = () => {};
   ctx.window.removeEventListener = () => {};
 
-  const { script } = compileSelfContainedPayload();
+  const { script } = compileSelfContainedPayload({ includeLocales: ['zh-CN', 'zh-TW'], prefsOverride: { locale: 'zh-CN' } });
   vm.createContext(ctx);
   vm.runInContext(script, ctx);
 
-  // Verify zh-CN
   assert.equal(projHeader.textContent, '项目');
   assert.equal(emptyHint.textContent, '暂无对话');
-  assert.equal(userRowTitle.textContent, 'Models'); // Protected!
+  assert.equal(userRowTitle.textContent, 'Models');
   assert.equal(projDesc.textContent, '管理项目文件夹与设置。');
   assert.ok(longPara.textContent.startsWith('下方明细展示了规则、技能与 MCP'));
   assert.equal(showBd.textContent, '查看 1 项明细');
@@ -386,7 +490,6 @@ test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitle
   assert.ok(skillDesc.textContent.startsWith('Antigravity 自定义扩展系统的完整指南'));
   assert.equal(composerPh.textContent, '输入任何问题，@ 引用上下文，/ 呼出快捷指令');
 
-  // Verify zh-TW
   ctx.window.__AGZH__.applyPrefs({ locale: 'zh-TW' });
   assert.equal(projHeader.textContent, '專案');
   assert.equal(emptyHint.textContent, '尚無對話');
@@ -400,13 +503,11 @@ test('Sidebar headers, composer placeholder, split token nodes, dynamic subtitle
 test('Platform discovery, Windows UTF-16LE VBScript, PowerShell Base64, and CRLF DevToolsActivePort work cleanly', () => {
   assert.equal(locateInstallations({ platform: 'darwin' }).length, 3);
 
-  // Verify Windows path.win32 backslash resolution even with Chinese username & OneDrive paths
   const winInstalls = locateInstallations({ platform: 'win32', homeDir: 'C:\\Users\\王小明' });
   assert.equal(winInstalls.length, 3);
   assert.equal(winInstalls[0].dataDir, 'C:\\Users\\王小明\\AppData\\Roaming\\Antigravity');
   assert.equal(winInstalls[0].activePortFile, 'C:\\Users\\王小明\\AppData\\Roaming\\Antigravity\\DevToolsActivePort');
 
-  // Verify Windows DevToolsActivePort with CRLF (\r\n) line endings
   const tmpPort = path.join('/tmp', `agzh-port-test-${process.pid}`);
   fs.writeFileSync(tmpPort, '62100\r\n/devtools/browser/1234-abcd\r\n', 'utf8');
   const ep = readBrowserEndpoint(tmpPort);
@@ -417,7 +518,6 @@ test('Platform discovery, Windows UTF-16LE VBScript, PowerShell Base64, and CRLF
     wsUrl: 'ws://127.0.0.1:62100/devtools/browser/1234-abcd'
   });
 
-  // Verify Windows wscript.exe UTF-16LE BOM (0xFF 0xFE) + CRLF + CJK path preservation
   const vbsBuf = formatUtf16LeVbsBuffer([
     'Set sh = CreateObject("WScript.Shell")',
     'sh.Run """C:\\Users\\王小明\\Desktop\\Antigravity-ZH\\bin\\agzh.mjs""", 0, False'
@@ -428,12 +528,10 @@ test('Platform discovery, Windows UTF-16LE VBScript, PowerShell Base64, and CRLF
   assert.ok(decodedVbs.includes('C:\\Users\\王小明\\Desktop\\Antigravity-ZH'));
   assert.ok(decodedVbs.includes('\r\n'));
 
-  // Verify Windows PowerShell -EncodedCommand UTF-16LE Base64 round-trip with CJK & parentheses
-  const psSrc = `$sh.CreateShortcut('C:\\Users\\王小明\\OneDrive\\桌面\\Antigravity (中文).lnk')`;
+  const psSrc = `$sh.CreateShortcut('C:\\Users\\王小明\\OneDrive\\桌面\\Antigravity (Localized).lnk')`;
   const b64 = encodePowerShellCommand(psSrc);
   assert.equal(Buffer.from(b64, 'base64').toString('utf16le'), psSrc);
 
-  // Verify Windows installer scripts exist and set UTF-8 console encoding
   const ps1 = fs.readFileSync(path.join(LOCALES_ROOT, '..', 'install.ps1'), 'utf8');
   const cmd = fs.readFileSync(path.join(LOCALES_ROOT, '..', 'install.cmd'), 'utf8');
   assert.ok(ps1.includes('[System.Text.Encoding]::UTF8'));

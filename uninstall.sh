@@ -15,8 +15,8 @@ do
   fi
 done
 
-echo "✖ 未找到 Node 运行时，正在手动移除 macOS LaunchAgent..."
+echo "-> Node runtime not found, removing macOS LaunchAgent manually..."
 launchctl bootout "gui/$(id -u)/io.github.rogueai2077.agzh" 2>/dev/null || true
 rm -f "$HOME/Library/LaunchAgents/io.github.rogueai2077.agzh.plist"
-rm -rf "$HOME/Applications/Antigravity 中文版.app"
-echo "✔ 已移除服务配置。"
+rm -rf "$HOME/Applications/Antigravity (Localized).app" "$HOME/Applications/Antigravity 中文版.app"
+echo "✔ Service configuration removed."

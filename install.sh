@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# install.sh — macOS & Linux installer for Antigravity-ZH
+# install.sh — macOS & Linux installer for Antigravity-ZH v2.0 (21 Global Languages + RTL)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LANG_CHOICE="${1:-zh-CN}"
+LANG_CHOICE="${1:-auto}"
 
 find_node_bin() {
   for candidate in \
@@ -37,7 +37,7 @@ provision_portable_node() {
   local dist_name="node-${node_ver}-${os_name}-${arch_name}"
   local target_dir="$SCRIPT_DIR/.runtime"
   mkdir -p "$target_dir"
-  echo "→ 未检测到 Node.js >= 22，正在拉取官方便携运行时 (${dist_name})..."
+  echo "-> Node.js >= 22 not found, downloading official portable runtime (${dist_name})..."
   curl -fsSL "https://nodejs.org/dist/${node_ver}/${dist_name}.tar.gz" -o "$target_dir/node.tar.gz"
   tar -xzf "$target_dir/node.tar.gz" -C "$target_dir"
   rm -f "$target_dir/node.tar.gz"
@@ -47,6 +47,11 @@ provision_portable_node() {
 }
 
 NODE_BIN="$(find_node_bin || provision_portable_node)"
-chmod +x "$SCRIPT_DIR/bin/agzh.mjs" "$SCRIPT_DIR/uninstall.sh" 2>/dev/null || true
+chmod +x "$SCRIPT_DIR/bin/agzh.mjs" "$SCRIPT_DIR/uninstall.sh" "$SCRIPT_DIR/scripts/validate-locales.mjs" 2>/dev/null || true
 
-"$NODE_BIN" --disable-warning=ExperimentalWarning "$SCRIPT_DIR/bin/agzh.mjs" install --lang "$LANG_CHOICE" "${@:2}"
+EXTRA_ARGS=()
+if [ "$#" -ge 2 ]; then
+  EXTRA_ARGS=("${@:2}")
+fi
+
+"$NODE_BIN" --disable-warning=ExperimentalWarning "$SCRIPT_DIR/bin/agzh.mjs" install --lang "$LANG_CHOICE" "${EXTRA_ARGS[@]}"

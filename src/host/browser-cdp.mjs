@@ -1,7 +1,7 @@
 /**
  * src/host/browser-cdp.mjs
  * Single-connection Browser-level CDP multiplexer using DevToolsActivePort's secret WebSocket endpoint
- * (`Target.setDiscoverTargets` + flat `sessionId` multiplexing — zero HTTP /json/list polling).
+ * (`Target.setDiscoverTargets` + flat `sessionId` multiplexing + `Runtime.addBinding` on-demand locale streaming).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,8 +9,11 @@ import { fileURLToPath } from 'node:url';
 import {
   CONFIG_ROOT,
   LOCALES_ROOT,
+  buildClientPack,
   compileSelfContainedPayload,
-  readPreferences
+  readPreferences,
+  resolveLocaleTag,
+  writePreferences
 } from '../core/bundle.mjs';
 import {
   PID_FILE,
@@ -21,6 +24,7 @@ import {
 } from './platform.mjs';
 
 const ALLOWED_TARGET_TYPES = new Set(['page', 'iframe', 'webview', 'other']);
+const HOST_BINDING_NAME = '__AGZH_HOST_CALL__';
 
 function isLocalizerCandidateTarget(info) {
   if (!info || !info.targetId) return false;
@@ -42,7 +46,7 @@ function isLocalizerCandidateTarget(info) {
 /**
  * Connects to a single Antigravity instance's Browser WebSocket and multiplexes all UI targets via flat sessionIds.
  */
-export function openBrowserMultiplexer(endpoint, getBundle) {
+export function openBrowserMultiplexer(endpoint, getBundle, { onHostPrefsChanged = null } = {}) {
   return new Promise((resolveMux) => {
     let settled = false;
     const finish = (mux) => {
@@ -77,6 +81,17 @@ export function openBrowserMultiplexer(endpoint, getBundle) {
           ws.send(JSON.stringify(frame));
         });
 
+      const refreshNewDocumentScript = async (sessionId, scriptSource) => {
+        const meta = attachedSessions.get(sessionId);
+        if (!meta) return;
+        if (meta.scriptId) {
+          await sendCdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: meta.scriptId }, sessionId);
+          meta.scriptId = '';
+        }
+        const added = await sendCdp('Page.addScriptToEvaluateOnNewDocument', { source: scriptSource }, sessionId);
+        if (added?.result?.identifier) meta.scriptId = added.result.identifier;
+      };
+
       const injectIntoSession = async (sessionId) => {
         const meta = attachedSessions.get(sessionId);
         if (!meta) return;
@@ -84,6 +99,7 @@ export function openBrowserMultiplexer(endpoint, getBundle) {
 
         await sendCdp('Page.enable', {}, sessionId);
         await sendCdp('Runtime.enable', {}, sessionId);
+        await sendCdp('Runtime.addBinding', { name: HOST_BINDING_NAME }, sessionId);
 
         const check = await sendCdp(
           'Runtime.evaluate',
@@ -100,13 +116,45 @@ export function openBrowserMultiplexer(endpoint, getBundle) {
         );
         if (check?.result?.result?.value !== true) return;
 
-        if (meta.scriptId) {
-          await sendCdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: meta.scriptId }, sessionId);
-          meta.scriptId = '';
-        }
-        const added = await sendCdp('Page.addScriptToEvaluateOnNewDocument', { source: script }, sessionId);
-        if (added?.result?.identifier) meta.scriptId = added.result.identifier;
+        await refreshNewDocumentScript(sessionId, script);
         await sendCdp('Runtime.evaluate', { expression: script, returnByValue: true }, sessionId);
+      };
+
+      const handleHostCall = async (rawPayload) => {
+        let req;
+        try {
+          req = JSON.parse(String(rawPayload || '{}'));
+        } catch {
+          return;
+        }
+        if (!req || typeof req !== 'object') return;
+
+        if (req.type === 'requestLocale') {
+          const targetLocale = resolveLocaleTag(req.locale);
+          const patch = { ...(req.prefs && typeof req.prefs === 'object' ? req.prefs : {}), locale: targetLocale };
+          const saved = writePreferences(patch);
+          const nextBundle = onHostPrefsChanged ? onHostPrefsChanged(saved) : compileSelfContainedPayload({ prefsOverride: saved });
+
+          const packData = targetLocale === 'en' ? null : buildClientPack(targetLocale);
+          const pushExpr = `window.__AGZH__?.receiveLocalePack?.(${JSON.stringify(targetLocale)}, ${JSON.stringify(packData)}, ${JSON.stringify(saved)})`;
+          for (const sid of attachedSessions.keys()) {
+            await sendCdp('Runtime.evaluate', { expression: pushExpr, returnByValue: true }, sid);
+            if (nextBundle?.script) {
+              await refreshNewDocumentScript(sid, nextBundle.script);
+            }
+          }
+          return;
+        }
+
+        if (req.type === 'savePrefs' && req.prefs && typeof req.prefs === 'object') {
+          const saved = writePreferences(req.prefs);
+          const nextBundle = onHostPrefsChanged ? onHostPrefsChanged(saved) : compileSelfContainedPayload({ prefsOverride: saved });
+          if (nextBundle?.script) {
+            for (const sid of attachedSessions.keys()) {
+              await refreshNewDocumentScript(sid, nextBundle.script);
+            }
+          }
+        }
       };
 
       const attachCandidate = async (targetInfo) => {
@@ -148,6 +196,8 @@ export function openBrowserMultiplexer(endpoint, getBundle) {
             attachedSessions.delete(sid);
           } else if (msg.method === 'Page.frameNavigated' && msg.sessionId && !msg.params?.frame?.parentId) {
             setTimeout(() => injectIntoSession(msg.sessionId).catch(() => {}), 120);
+          } else if (msg.method === 'Runtime.bindingCalled' && msg.params?.name === HOST_BINDING_NAME) {
+            handleHostCall(msg.params?.payload).catch(() => {});
           }
         } catch {}
       });
@@ -258,7 +308,14 @@ export async function runWatcherLoop() {
   });
 
   let currentBundle = compileSelfContainedPayload();
+  let suppressFsReloadUntil = 0;
   const muxByEdition = new Map();
+
+  const onHostPrefsChanged = (savedPrefs) => {
+    suppressFsReloadUntil = Date.now() + 600;
+    currentBundle = compileSelfContainedPayload({ prefsOverride: savedPrefs });
+    return currentBundle;
+  };
 
   async function reconcileConnections(forcePush = false) {
     const nextBundle = compileSelfContainedPayload();
@@ -282,7 +339,7 @@ export async function runWatcherLoop() {
         if (bundleChanged) await existing.broadcastReload();
       } else {
         if (existing) existing.close();
-        const mux = await openBrowserMultiplexer(ep, () => currentBundle);
+        const mux = await openBrowserMultiplexer(ep, () => currentBundle, { onHostPrefsChanged });
         if (mux) muxByEdition.set(inst.key, mux);
       }
     }
@@ -297,6 +354,7 @@ export async function runWatcherLoop() {
 
   let reloadTimer = null;
   const scheduleReconcile = () => {
+    if (Date.now() < suppressFsReloadUntil) return;
     if (reloadTimer) clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => {
       reloadTimer = null;

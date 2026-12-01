@@ -1,8 +1,8 @@
 {
   "name": "antigravity-zh",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "RogueAI2077",
-  "description": "Non-invasive Simplified & Traditional Chinese (zh-CN / zh-TW) UI localization suite for Google Antigravity 2.x on macOS and Windows.",
+  "description": "Non-invasive 21-language global UI localization suite (with Arabic/Persian RTL support & lossless English toggle) for Google Antigravity 2.x on macOS and Windows.",
   "homepage": "https://github.com/RogueAI2077/Antigravity-ZH#readme",
   "repository": {
     "type": "git",
@@ -17,12 +17,15 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "agzh": "./bin/agzh.mjs"
+    "agzh": "./bin/agzh.mjs",
+    "aglang": "./bin/agzh.mjs"
   },
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test test/engine.test.mjs",
+    "validate": "node scripts/validate-locales.mjs",
     "doctor": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs doctor",
     "status": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs status",
+    "list": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs list",
     "scan": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs scan",
     "install-pack": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs install",
     "uninstall-pack": "node --disable-warning=ExperimentalWarning ./bin/agzh.mjs uninstall"
@@ -31,12 +34,32 @@
     "antigravity",
     "google-antigravity",
     "i18n",
+    "l10n",
     "localization",
     "language-pack",
+    "multilingual",
+    "rtl",
     "zh-cn",
     "zh-tw",
-    "simplified-chinese",
-    "traditional-chinese",
+    "japanese",
+    "korean",
+    "spanish",
+    "portuguese",
+    "french",
+    "german",
+    "russian",
+    "italian",
+    "arabic",
+    "turkish",
+    "polish",
+    "dutch",
+    "ukrainian",
+    "persian",
+    "hindi",
+    "indonesian",
+    "vietnamese",
+    "thai",
+    "malay",
     "macos",
     "windows"
   ]

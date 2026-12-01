@@ -1,5 +1,5 @@
 {
-  "_comment": "用户自定义词条覆盖表（升级不丢失）。支持按语种写在此处，优先级高于内置词库。",
+  "_comment": "User custom string overrides (preserved across upgrades). Add entries under any of the 21 supported locale IDs (e.g. zh-CN, zh-TW, ja, ko, es, pt-BR, fr, de, ru, it, pl, nl, uk, tr, ar, fa, hi, id, vi, th, ms); takes precedence over built-in dictionaries.",
   "zh-CN": {},
   "zh-TW": {}
 }

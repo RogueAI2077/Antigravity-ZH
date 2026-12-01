@@ -1199,6 +1199,7 @@
           cursor: 'pointer',
           display: 'inline-flex',
           alignItems: 'center',
+          direction: 'ltr',
           transition: 'background 0.15s ease'
         });
         const thumb = document.createElement('span');
@@ -1257,7 +1258,8 @@
         color: 'inherit',
         fontSize: '12.5px',
         cursor: 'pointer',
-        maxWidth: '240px'
+        minWidth: '175px',
+        maxWidth: '250px'
       });
 
       for (const opt of locales) {
@@ -1265,8 +1267,8 @@
         o.value = opt.id;
         o.textContent =
           opt.id === 'en'
-            ? 'English (Original)'
-            : `${opt.label} — ${opt.englishName} (${opt.id})${opt.dir === 'rtl' ? ' · RTL' : ''}`;
+            ? 'English (en)'
+            : `${opt.label} (${opt.id})${opt.dir === 'rtl' ? ' · RTL' : ''}`;
         if (state.locale === opt.id) o.selected = true;
         select.appendChild(o);
       }

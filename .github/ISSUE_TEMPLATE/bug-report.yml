@@ -1,0 +1,31 @@
+name: Bug Report
+description: Report an issue with installation, CDP connection, RTL layout, or runtime localization.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11
+        - Windows 10
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: antigravity_ver
+    attributes:
+      label: Antigravity Version & Node.js Version
+      placeholder: e.g. Antigravity v2.36.0 / Node v22.14.0
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Output of `node ./bin/agzh.mjs status`
+      placeholder: Describe what happened and paste the output of `node ./bin/agzh.mjs status`.
+    validations:
+      required: true

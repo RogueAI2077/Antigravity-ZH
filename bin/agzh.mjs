@@ -60,7 +60,7 @@ async function main() {
     const launchers = argv.includes('--no-launcher') ? [] : buildDesktopLaunchers();
     await pushPrefsLive(prefs);
 
-    console.log('=== Antigravity-ZH v2.0 Global Localization Installed ===');
+    console.log('=== Antigravity-i18n v2.0 Global Localization Installed ===');
     console.log(`✔ Active Display Language : ${prefs.locale} (${pack.count} entries | ${totalLocales} global locales bundled)`);
     console.log(`✔ Background Autostart    : ${serviceTarget}`);
     if (launchers.length > 0) {
@@ -71,7 +71,7 @@ async function main() {
   }
 
   if (subcmd === 'uninstall') {
-    console.log('=== Uninstalling Antigravity-ZH ===');
+    console.log('=== Uninstalling Antigravity-i18n ===');
     stopWatcherProcess();
     registerAutostart(false);
     clearDesktopLaunchers();
@@ -167,7 +167,7 @@ async function main() {
   const prefs = readPreferences();
   const pid = getActiveWatcherPid();
   const totalLocales = readManifest().locales.length;
-  console.log('=== Antigravity-ZH v2.0 Status ===');
+  console.log('=== Antigravity-i18n v2.0 Status ===');
   console.log(`  Display Language   : ${prefs.locale} (${totalLocales} languages + English available)`);
   console.log(`  Preserve Dev Terms : ${prefs.preserveDevTerms ? 'ON' : 'OFF'}`);
   console.log(`  Floating Capsule   : ${prefs.showCapsule ? 'VISIBLE' : 'HIDDEN'}`);

@@ -1,0 +1,41 @@
+# Antigravity-i18n
+
+> Non-invasive 21-language global UI localization pack (with native Arabic & Persian RTL support and zero app.asar patching) for Google Antigravity 2.x on macOS and Windows.
+
+## Overview
+
+Google Antigravity 2.0 Desktop ships natively in English only. **Antigravity-i18n** (formerly `Antigravity-ZH`) provides a 100% non-destructive, zero-dependency Node.js 22+ runtime localization suite using Chrome DevTools Protocol (`DevToolsActivePort` + `Runtime.addBinding`). It never modifies `app.asar` or signed binaries, preserves macOS notarization and client auto-updates, keeps startup overhead under ~270 KB, and streams any of 21 languages on demand in ~5ms.
+
+## Supported Languages (21 Locales + Lossless English Restore)
+
+Each locale includes 2,653 curated static UI entries, 80+ dynamic regex templates, 16 built-in skill descriptions, and 109 Marketplace plugin descriptions (55,713 validated entries total):
+
+- East Asia: `zh-CN` (Simplified Chinese / 简体中文), `zh-TW` (Traditional Chinese / 繁體中文), `ja` (Japanese / 日本語), `ko` (Korean / 한국어)
+- Europe & Americas: `es` (Spanish / Español), `pt-BR` (Brazilian Portuguese / Português), `fr` (French / Français), `de` (German / Deutsch), `ru` (Russian / Русский), `it` (Italian / Italiano), `pl` (Polish / Polski), `nl` (Dutch / Nederlands), `uk` (Ukrainian / Українська)
+- Middle East & Eurasia: `tr` (Turkish / Türkçe), `ar` (Arabic / العربية, RTL), `fa` (Persian / فارسی, RTL)
+- South & Southeast Asia: `hi` (Hindi / हिन्दी), `id` (Indonesian / Bahasa Indonesia), `vi` (Vietnamese / Tiếng Việt), `th` (Thai / ไทย), `ms` (Malay / Bahasa Melayu)
+
+## Quick Install
+
+- Repository: https://github.com/RogueAI2077/Antigravity-i18n
+- macOS: `git clone https://github.com/RogueAI2077/Antigravity-i18n.git && cd Antigravity-i18n && ./install.sh` (or `./install.sh ja`, `./install.sh ar`, `./install.sh zh-CN`)
+- Windows: double-click `install.cmd` or run `.\install.cmd -Lang de`
+- Shortcuts: `Option+Shift+L` / `Alt+Shift+L` (toggle localized UI <-> English), `Option+Shift+B` / `Alt+Shift+B` (toggle searchable 22-language floating capsule)
+
+## Key Documentation & Files
+
+- [Main README (English)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/README.md)
+- [Simplified Chinese Guide (简体中文)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.zh-CN.md)
+- [Traditional Chinese Guide (繁體中文)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.zh-TW.md)
+- [Japanese Guide (日本語)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.ja.md)
+- [Korean Guide (한국어)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.ko.md)
+- [Spanish Guide (Español)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.es.md)
+- [Portuguese Guide (Português)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.pt-BR.md)
+- [French Guide (Français)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.fr.md)
+- [German Guide (Deutsch)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.de.md)
+- [Russian Guide (Русский)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.ru.md)
+- [Arabic Guide (العربية)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.ar.md)
+- [Turkish Guide (Türkçe)](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/docs/README.tr.md)
+- [Security Policy](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/SECURITY.md)
+- [Contributing Guide](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/CONTRIBUTING.md)
+- [Changelog](https://github.com/RogueAI2077/Antigravity-i18n/blob/main/CHANGELOG.md)

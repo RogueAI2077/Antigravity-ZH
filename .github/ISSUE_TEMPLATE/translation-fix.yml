@@ -1,0 +1,28 @@
+name: Translation Fix / Missing String
+description: Report an untranslated UI label or suggest a more natural phrasing in any of the 21 languages.
+title: "[i18n] "
+labels: ["translation"]
+body:
+  - type: input
+    id: locale
+    attributes:
+      label: Locale Code
+      placeholder: e.g. ja, ko, zh-CN, ar, de, tr
+    validations:
+      required: true
+  - type: textarea
+    id: strings
+    attributes:
+      label: Original English String & Suggested Translation
+      description: You can also paste output from `node ./bin/agzh.mjs scan`.
+      placeholder: |
+        English: "..."
+        Current: "..."
+        Suggested: "..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Antigravity Version
+      placeholder: e.g. v2.36.0

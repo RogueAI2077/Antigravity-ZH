@@ -1,15 +1,15 @@
 {
-  "name": "antigravity-zh",
-  "version": "2.0.0",
+  "name": "antigravity-i18n",
+  "version": "2.0.1",
   "author": "RogueAI2077",
-  "description": "Non-invasive 21-language global UI localization suite (with Arabic/Persian RTL support & lossless English toggle) for Google Antigravity 2.x on macOS and Windows.",
-  "homepage": "https://github.com/RogueAI2077/Antigravity-ZH#readme",
+  "description": "Non-invasive 21-language global UI localization pack for Google Antigravity 2.x (macOS & Windows · Arabic/Persian RTL · Zero app.asar patching).",
+  "homepage": "https://github.com/RogueAI2077/Antigravity-i18n#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RogueAI2077/Antigravity-ZH.git"
+    "url": "git+https://github.com/RogueAI2077/Antigravity-i18n.git"
   },
   "bugs": {
-    "url": "https://github.com/RogueAI2077/Antigravity-ZH/issues"
+    "url": "https://github.com/RogueAI2077/Antigravity-i18n/issues"
   },
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
@@ -17,8 +17,8 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "agzh": "./bin/agzh.mjs",
-    "aglang": "./bin/agzh.mjs"
+    "aglang": "./bin/agzh.mjs",
+    "agzh": "./bin/agzh.mjs"
   },
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test test/engine.test.mjs",
@@ -33,6 +33,7 @@
   "keywords": [
     "antigravity",
     "google-antigravity",
+    "antigravity-ide",
     "i18n",
     "l10n",
     "localization",
